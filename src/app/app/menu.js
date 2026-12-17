@@ -6,7 +6,7 @@ export const menu = [
   { label: 'Slaughterhouse', href: '/app/slaughterhouse', icon: 'slaughterhouse', ready: true, permission: 'slaughterhouse.manage' },
   { label: 'Preparation', href: '/app/preparation', icon: 'preparation', ready: true, permission: 'preparation.manage' },
   { label: 'Cooking', href: '/app/cooking', icon: 'cooking', ready: true, permission: 'cooking.manage' },
-  { label: 'Pickup', href: '/app/pickup', icon: 'pickup', ticket: 'LCH-26' },
+  { label: 'Pickup', href: '/app/pickup', icon: 'pickup', ready: true, permission: 'pickup.manage' },
   { label: 'Payments', href: '/app/payments', icon: 'payments', ticket: 'LCH-27 to LCH-30' },
   { label: 'Reports', href: '/app/reports', icon: 'reports', ticket: 'LCH-32 to LCH-35' },
   { label: 'Settings', href: '/app/settings', icon: 'settings', ready: true, permission: 'settings.manage' },

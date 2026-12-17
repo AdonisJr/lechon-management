@@ -2,9 +2,16 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from './schema.js';
 
-// One pool per server process, kept across hot reloads in development.
+let db = null;
+
+/**
+ * The database. The connection pool is kept across hot reloads in development (one per server process).
+ * The Drizzle wrapper is not: it remembers each table's columns, so it is rebuilt whenever this module
+ * reloads, such as after a schema change, or new columns would be missing from its queries.
+ */
 export function getDb() {
-  if (!globalThis.__lechonDb) {
+  if (db) return db;
+  if (!globalThis.__lechonPool) {
     if (!process.env.DATABASE_URL) {
       throw new Error('DATABASE_URL is not set. Add it to .env.local; see docs/wiki/development.md.');
     }
@@ -15,7 +22,8 @@ export function getDb() {
     });
     // Neon drops idle connections when it sleeps; without a listener that would crash the process.
     pool.on('error', (error) => console.error('Idle database connection lost:', error.message));
-    globalThis.__lechonDb = drizzle(pool, { schema, casing: 'snake_case' });
+    globalThis.__lechonPool = pool;
   }
-  return globalThis.__lechonDb;
+  db = drizzle(globalThis.__lechonPool, { schema, casing: 'snake_case' });
+  return db;
 }

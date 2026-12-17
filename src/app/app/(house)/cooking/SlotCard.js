@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import { formatTime, manilaDay } from '@/lib/manila';
-import { finishCookingAction, startCookingAction, undoStartAction, unloadAction } from '../../actions';
+import { formatDuration, formatTime, manilaDay } from '@/lib/manila';
+import {
+  finishAnimalAction, finishCookingAction, moveAnimalAction, startCookingAction, undoStartAction, unloadAction,
+} from '../../actions';
 import Form from '../../Form';
 import Elapsed from './Elapsed';
 
@@ -18,10 +20,37 @@ function EarlierTime({ id, what }) {
   );
 }
 
+/**
+ * Move one animal to another slot. Waiting animals go to free or loading slots;
+ * cooking ones to free slots (which start cooking from the move) or slots already cooking.
+ */
+function Move({ item, slot, targets }) {
+  const fits = targets.filter((t) => t.id !== slot.id && t.room > 0 && (t.state === 'free' || t.state === slot.state));
+  if (!fits.length) return null;
+  return (
+    <details className="more move">
+      <summary>Move</summary>
+      <Form action={moveAnimalAction} submit={`Move ${item.code}`} className="moveform">
+        <input type="hidden" name="animalId" value={item.animalId} />
+        <label htmlFor={`mv${item.animalId}`}>To</label>
+        <select id={`mv${item.animalId}`} name="toSlotId" required defaultValue="">
+          <option value="" disabled>Pick a slot</option>
+          {fits.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} · {t.state === 'free' ? (slot.state === 'cooking' ? 'free, keeps cooking there' : 'free') : `${t.state}, room for ${t.room}`}
+            </option>
+          ))}
+        </select>
+      </Form>
+    </details>
+  );
+}
+
 /** One slot: what is in it, and the next thing to do with it. */
-export default function SlotCard({ slot }) {
+export default function SlotCard({ slot, targets = [] }) {
   const today = manilaDay();
   const { state, run, items } = slot;
+  const at = (moment) => `${manilaDay(moment) === today ? '' : 'yesterday, '}${formatTime(moment)}`;
   return (
     <article className={`slot ${state}`}>
       <div className="slothead">
@@ -36,7 +65,7 @@ export default function SlotCard({ slot }) {
         <>
           <Elapsed since={run.startedAt.toISOString()} usualMinutes={slot.usualMinutes} />
           <p className="muted small" style={{ margin: 0 }}>
-            Started {manilaDay(run.startedAt) === today ? '' : 'yesterday, '}{formatTime(run.startedAt)}{run.startedByName ? ` by ${run.startedByName}` : ''}
+            Started {at(run.startedAt)}{run.startedByName ? ` by ${run.startedByName}` : ''}
           </p>
         </>
       )}
@@ -49,23 +78,56 @@ export default function SlotCard({ slot }) {
 
       {items.length > 0 && (
         <ul className="inslot">
-          {items.map((i) => (
-            <li key={i.animalId}>
-              <span className="tag">{i.code}</span>
-              <span>
-                {i.productName}{i.quantity > 1 ? `, ${i.unitNumber} of ${i.quantity}` : ''}{i.size ? ` · ${i.size}` : ''}{i.kilos ? ` · ${i.kilos} kg` : ''}<br />
-                <Link href={`/app/bookings/${i.bookingId}`}>{i.customerName}</Link>
-                <span className="muted small"> · pickup {formatTime(i.pickupAt)}{manilaDay(i.pickupAt) === today ? '' : ' (another day)'}</span>
-              </span>
-              {state === 'loading' && (
-                <Form action={unloadAction} className="out">
-                  <input type="hidden" name="id" value={i.animalId} />
-                  <button className="btn ghost small">Take out</button>
-                </Form>
-              )}
-            </li>
-          ))}
+          {items.map((i) => {
+            const ownClock = Boolean(i.item.startedAt && run.startedAt && i.item.startedAt.getTime() !== run.startedAt.getTime());
+            return (
+              <li key={i.animalId}>
+                <div className="row1">
+                  <span className="tag">{i.code}</span>
+                  <span className="who">
+                    {i.productName}{i.quantity > 1 ? `, ${i.unitNumber} of ${i.quantity}` : ''}{i.size ? ` · ${i.size}` : ''}{i.kilos ? ` · ${i.kilos} kg` : ''}<br />
+                    <Link href={`/app/bookings/${i.bookingId}`}>{i.customerName}</Link>
+                    <span className="muted small"> · pickup {formatTime(i.pickupAt)}{manilaDay(i.pickupAt) === today ? '' : ' (another day)'}</span>
+                    {i.again && <span className="pill y again">Cooking again</span>}
+                    {(i.movedFrom || ownClock) && (
+                      <span className="muted small"><br />
+                        {i.movedFrom ? `From ${i.movedFrom}` : ''}{i.movedFrom && ownClock ? ' · ' : ''}
+                        {ownClock ? `cooking since ${at(i.item.startedAt)}` : ''}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <div className="itemacts">
+                  {state === 'loading' && (
+                    <Form action={unloadAction}>
+                      <input type="hidden" name="id" value={i.animalId} />
+                      <button className="btn ghost small">Take out</button>
+                    </Form>
+                  )}
+                  {state === 'cooking' && items.length > 1 && (
+                    <Form action={finishAnimalAction} confirm={`Mark ${i.code} cooked and take it out of ${slot.name}? The others keep cooking.`}>
+                      <input type="hidden" name="id" value={i.animalId} />
+                      <button className="btn ghost small">Done</button>
+                    </Form>
+                  )}
+                  <Move item={i} slot={slot} targets={targets} />
+                </div>
+              </li>
+            );
+          })}
         </ul>
+      )}
+
+      {slot.left.length > 0 && (
+        <p className="muted small leftlist">
+          {slot.left.map((l, n) => (
+            <span key={l.item.id}>
+              {n > 0 && ' · '}
+              <b className="ink">{l.code}</b>{' '}
+              {l.state === 'done' ? `done ${formatTime(l.item.finishedAt)} (${formatDuration(l.item.finishedAt - l.item.startedAt)})` : `moved to ${l.movedTo}`}
+            </span>
+          ))}
+        </p>
       )}
 
       <div className="acts">
@@ -76,7 +138,8 @@ export default function SlotCard({ slot }) {
           </Form>
         )}
         {state === 'cooking' && (
-          <Form action={finishCookingAction} submit="Finish cooking" confirm={`Finish cooking in ${slot.name}? Its ${items.length} animal${items.length === 1 ? ' is' : 's are'} marked cooked and the slot becomes free.`}>
+          <Form action={finishCookingAction} submit={items.length > 1 ? `Finish all (${items.length})` : 'Finish cooking'}
+            confirm={`Finish cooking in ${slot.name}? ${items.length === 1 ? 'Its animal is' : `All ${items.length} animals are`} marked cooked and the slot becomes free.`}>
             <input type="hidden" name="slotId" value={slot.id} />
             <details className="more earlier">
               <summary>Add a note or an earlier time</summary>

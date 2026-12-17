@@ -12,6 +12,7 @@ import { leaveSlots, runsFor } from './cooking.js';
 import { audit } from './audit.js';
 import { phoneKey, saveCustomer } from './customers.js';
 import { addPayment } from './payments.js';
+import { noticesFor } from './pickup.js';
 import { prepRecordsFor } from './preparation.js';
 import { closeTags } from './slaughterhouse.js';
 
@@ -117,7 +118,7 @@ export async function getBooking(db, id) {
       .innerJoin(slaughterhouses, eq(slaughterhouses.id, slaughterhouseRecords.slaughterhouseId))
       .where(and(inArray(slaughterhouseRecords.animalId, herdIds), isNull(slaughterhouseRecords.voidedAt)))
     : [];
-  const [preps, runs] = await Promise.all([prepRecordsFor(db, herdIds), runsFor(db, herdIds)]);
+  const [preps, runs, notices] = await Promise.all([prepRecordsFor(db, herdIds), runsFor(db, herdIds), noticesFor(db, [id])]);
   const history = herdIds.length
     ? await db.select({ entry: animalStatusHistory, by: users.name }).from(animalStatusHistory)
       .leftJoin(users, eq(users.id, animalStatusHistory.userId))
@@ -137,16 +138,16 @@ export async function getBooking(db, id) {
       const { item, productName } = items.find((i) => i.item.id === a.bookingItemId);
       const trip = trips.find((t) => t.trip.animalId === a.id);
       const prep = preps.find((p) => p.record.animalId === a.id);
-      const cook = runs.find((r) => r.animalId === a.id);
       return {
         ...a, productName, service: item.service, quantity: item.quantity,
         trip: trip ? { ...trip.trip, slaughterhouse: trip.house } : null,
         prep: prep ? { ...prep.record, staffName: prep.staffName, finishedByName: prep.finishedByName } : null,
-        cooking: cook ? { ...cook.run, slotName: cook.slotName } : null,
+        cooking: runs.filter((r) => r.animalId === a.id), // every slot it has been in, oldest first
         history: history.filter((h) => h.entry.animalId === a.id).map((h) => ({ ...h.entry, by: h.by })),
       };
     }),
     payments: paid.map(({ payment, method, receivedByName }) => ({ ...payment, method, receivedByName })),
+    notices, // times the customer was told the order is ready
   };
   return { ...result, summary: summarize(result) };
 }
@@ -298,7 +299,7 @@ export async function cancelBooking(db, actor, id, reason, { force = false } = {
       ].filter(Boolean).join(' '), { confirm: 'Cancel anyway' });
     }
     await closeTags(tx, herd.map((h) => h.animal.id));
-    await leaveSlots(tx, herd.map((h) => h.animal.id));
+    await leaveSlots(tx, actor, herd.map((h) => h.animal.id));
     for (const { animal } of herd.filter((h) => h.animal.status !== 'cancelled')) {
       await setStatus(tx, actor, animal, 'cancelled', `Booking cancelled: ${reason}`);
     }

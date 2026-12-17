@@ -296,15 +296,36 @@ export const cookingRuns = pgTable('cooking_runs', {
   check('cooking_runs_order', sql`${t.finishedAt} is null or (${t.startedAt} is not null and ${t.finishedAt} >= ${t.startedAt})`),
 ]);
 
-// The animals in a run. Taking one out before cooking starts sets removed_at.
+// The animals in a run, each with its own times. An animal leaves a run one of three ways: taken out before
+// cooking or its booking cancelled (removed_at), done early or with the rest (finished_at), or moved to another
+// slot (moved_at, moved_to_run_id). started_at is when the animal itself began cooking, kept when it is moved.
 export const cookingRunItems = pgTable('cooking_run_items', {
   id: id(),
   runId: integer().notNull().references(() => cookingRuns.id),
   animalId: integer().notNull().references(() => animals.id),
   addedBy: integer().notNull().references(() => users.id),
+  startedAt: time(),
+  finishedAt: time(),
+  finishedBy: integer().references(() => users.id),
+  movedAt: time(),
+  movedToRunId: integer().references(() => cookingRuns.id),
+  movedBy: integer().references(() => users.id),
   removedAt: time(),
   createdAt: createdAt(),
 }, (t) => [
-  uniqueIndex('cooking_run_items_one_per_animal').on(t.animalId).where(sql`${t.removedAt} is null`),
+  uniqueIndex('cooking_run_items_one_active').on(t.animalId)
+    .where(sql`${t.removedAt} is null and ${t.movedAt} is null and ${t.finishedAt} is null`),
   index('cooking_run_items_run_idx').on(t.runId),
+  index('cooking_run_items_animal_idx').on(t.animalId),
 ]);
+
+// Pickup (LCH-26): staff record that they told the customer the order is ready. SMS is a later feature.
+export const noticeMethodEnum = pgEnum('notice_method', ['call', 'text', 'chat', 'in_person']);
+export const pickupNotices = pgTable('pickup_notices', {
+  id: id(),
+  bookingId: integer().notNull().references(() => bookings.id),
+  method: noticeMethodEnum().notNull(),
+  notes: text(),
+  userId: integer().notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index('pickup_notices_booking_idx').on(t.bookingId)]);
