@@ -7,7 +7,7 @@ argument-hint: "[short summary of the change]"
 
 # Push to adonis and open a pull request into develop
 
-Branches: `master` is production, `develop` collects reviewed work, and `adonis` is where work happens. Adonis reviews and merges every pull request himself.
+Branches: `master` is production, `develop` collects reviewed work, and `adonis` is where work happens. Adonis reviews and merges every pull request by hand.
 
 **Never merge the pull request, never push to `develop` or `master`, and never run `npm run db:migrate` against Neon as part of this.**
 
