@@ -35,7 +35,7 @@ export async function logOutAction() {
   const jar = await cookies();
   await logOut(getDb(), jar.get(SESSION_COOKIE)?.value);
   jar.delete(SESSION_COOKIE);
-  redirect('/app/login');
+  redirect('/login');
 }
 
 export const saveCustomerAction = async (fd) => run('customers.manage', async (db, user) => {
@@ -107,7 +107,7 @@ export const resetPasswordAction = async (fd) => run('users.manage', async (db, 
 
 export const changeOwnPasswordAction = async (fd) => run('dashboard.view', async (db, user) => {
   await users.changeOwnPassword(db, user, read(fd, 'ownPassword'));
-  return { message: 'Password changed. Log in again with the new one.', to: '/app/login' };
+  return { message: 'Password changed. Log in again with the new one.', to: '/login' };
 });
 
 export const findCustomersAction = async (q) => run('bookings.manage', async (db) => {

@@ -11,7 +11,7 @@ export default async function LogIn() {
   return (
     <main className="login">
       <div className="card">
-        <Brand href="/app/login" />
+        <Brand href="/login" />
         <h1>Welcome back</h1>
         <p className="muted">Log in with the account your admin gave you.</p>
         <Form action={logInAction} submit="Log in">

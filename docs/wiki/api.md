@@ -1,6 +1,6 @@
 # API reference
 
-JSON in and out. All routes except login and register need `Authorization: Bearer <token>`. Errors look like `{ "error": "message" }`.
+JSON in and out. The old login and register routes were removed, so no new tokens can be issued; all routes need `Authorization: Bearer <token>`. Errors look like `{ "error": "message" }`.
 
 | Status | Meaning |
 |---|---|
@@ -14,8 +14,6 @@ JSON in and out. All routes except login and register need `Authorization: Beare
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/api/login` | `email`, `password` | `token`, `user` |
-| POST | `/api/register` | `name`, `email`, `password`; always creates a `user` | `userId` |
 
 ## Orders
 
