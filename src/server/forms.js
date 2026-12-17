@@ -103,6 +103,21 @@ const schemas = {
     slotId: z.preprocess(blank, z.coerce.number({ message: 'Pick a slot.' }).int().positive('Pick a slot.')),
     animalIds: json(z.array(id).min(1, 'Pick at least one animal.').max(50, 'Pick fewer animals.')),
   }),
+  move: z.object({
+    animalId: id,
+    toSlotId: z.preprocess(blank, z.coerce.number({ message: 'Pick the slot to move it to.' }).int().positive('Pick the slot to move it to.')),
+  }),
+  release: z.object({
+    bookingId: id,
+    animalIds: json(z.array(id).min(1, 'Pick at least one animal to release.').max(50, 'Pick fewer animals.')),
+    collectedBy: optional('Collected by', 80),
+    notes: optional('Note', 300),
+  }),
+  notice: z.object({
+    bookingId: id,
+    method: z.enum(['call', 'text', 'chat', 'in_person'], { message: 'Pick how the customer was told.' }),
+    notes: optional('Note', 300),
+  }),
   cookTime: z.object({
     slotId: id,
     // Left empty: now. Otherwise a time earlier today, for when someone forgot to tap.

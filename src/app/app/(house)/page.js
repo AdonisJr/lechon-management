@@ -9,6 +9,7 @@ import { listBookings, todayCounts } from '@/server/services/bookings';
 import { listProducts } from '@/server/services/catalog';
 import { prepCounts } from '@/server/services/preparation';
 import { cookingCounts } from '@/server/services/cooking';
+import { pickupCounts } from '@/server/services/pickup';
 import { slaughterCounts } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
 import Clock from '../Clock';
@@ -44,7 +45,8 @@ export default async function Today() {
   const seesSlaughter = can(user, 'slaughterhouse.manage');
   const seesPrep = can(user, 'preparation.manage');
   const seesCooking = can(user, 'cooking.manage');
-  const [counts, upcoming, products, [c], [u], sh, prep, cooking] = await Promise.all([
+  const seesPickup = can(user, 'pickup.manage');
+  const [counts, upcoming, products, [c], [u], sh, prep, cooking, pick] = await Promise.all([
     todayCounts(db),
     seesBookings ? listBookings(db, { upcoming: true }) : { rows: [] },
     listProducts(db),
@@ -53,6 +55,7 @@ export default async function Today() {
     seesSlaughter ? slaughterCounts(db) : null,
     seesPrep ? prepCounts(db) : null,
     seesCooking ? cookingCounts(db) : null,
+    seesPickup ? pickupCounts(db) : null,
   ]);
   const today = counts.today;
   const lastWeekDay = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
@@ -159,6 +162,29 @@ export default async function Today() {
                 <span className="ico"><Icon name="cooking" size={22} /></span>
               </a>
             )}
+          </section>
+        )}
+
+        {pick && (
+          <section className="stats three" aria-label="Pickup">
+            <a className="stat mint" href="/app/pickup">
+              <div className="k">Ready for pickup</div>
+              <div className="v">{pick.ready}</div>
+              <div className="note">{pick.ready === 1 ? 'Booking' : 'Bookings'} with animals to hand over</div>
+              <span className="ico"><Icon name="pickup" size={22} /></span>
+            </a>
+            <a className={`stat ${pick.late ? 'fire' : 'stone'}`} href="/app/pickup">
+              <div className="k">Late pickups</div>
+              <div className="v">{pick.late}</div>
+              <div className="note">Pickup time passed, not all collected</div>
+              <span className="ico"><Icon name="clock" size={22} /></span>
+            </a>
+            <a className="stat stone" href="/app/pickup#done-h">
+              <div className="k">Collected today</div>
+              <div className="v">{pick.collected}</div>
+              <div className="note">Animals handed over</div>
+              <span className="ico"><Icon name="check" size={22} /></span>
+            </a>
           </section>
         )}
 

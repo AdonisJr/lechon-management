@@ -1,0 +1,82 @@
+import Link from 'next/link';
+import { statusLabels } from '@/lib/animals';
+import { formatDay, formatTime, manilaDay } from '@/lib/manila';
+import { formatPesos } from '@/lib/money';
+import { getDb } from '@/server/db/client';
+import { pickupQueue } from '@/server/services/pickup';
+import { requirePage } from '@/server/session';
+import { undoReleaseAction } from '../../actions';
+import Form from '../../Form';
+import ReleaseCard from './ReleaseCard';
+
+export const metadata = { title: 'Pickup' };
+
+const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
+
+export default async function Pickup() {
+  await requirePage('pickup.manage');
+  const { today, ready, waiting, collected } = await pickupQueue(getDb());
+  const when = (moment) => `${manilaDay(moment) === today ? '' : `${shortDay(manilaDay(moment))}, `}${formatTime(moment)}`;
+  // Plain values for the client cards.
+  const card = (b) => ({
+    id: b.id, number: b.number, customerName: b.customerName, customerPhone: b.customerPhone,
+    pickup: when(b.pickupAt), late: b.late, dueToday: b.dueToday,
+    balance: b.summary.balance, owed: formatPesos(b.summary.balance), paid: formatPesos(b.summary.paid), total: formatPesos(b.summary.total), payment: b.summary.payment,
+    animals: b.animals.map((a) => ({
+      id: a.id, code: a.code, status: a.status, label: statusLabels[a.status],
+      what: [`${a.productName}${a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}`, a.size, a.kilos ? `${a.kilos} kg` : null].filter(Boolean).join(' · '),
+    })),
+    notices: b.notices.map((n) => ({ id: n.id, label: n.label, at: when(n.createdAt), by: n.by, notes: n.notes })),
+  });
+  const owed = ready.filter((b) => b.summary.balance > 0).length;
+
+  return (
+    <>
+      <div className="head row">
+        <div>
+          <h1>Pickup</h1>
+          <p>{formatDay(today)} · hand cooked animals to customers, one by one</p>
+        </div>
+        <p className="cookstats">
+          <span className="pill ok">{ready.length} ready</span>
+          <span className="pill y">{waiting.length} not ready</span>
+          <span className="pill off">{collected.length} collected today</span>
+        </p>
+      </div>
+      <div className="body">
+        <section aria-labelledby="ready-h">
+          <h2 id="ready-h">Ready to release <span className="count">{ready.length}</span></h2>
+          {owed > 0 && <p className="muted small">{owed === 1 ? 'One booking still owes' : `${owed} bookings still owe`} money. You can release anyway; you will be asked to confirm.</p>}
+          {ready.length ? <div className="pickgrid">{ready.map((b) => <ReleaseCard key={b.id} book={card(b)} />)}</div>
+            : <p className="say">Nothing is ready for pickup. Animals show up here once they are marked ready on the <Link href="/app/cooking">Cooking</Link> page.</p>}
+        </section>
+
+        <section aria-labelledby="waiting-h">
+          <h2 id="waiting-h">Due today or late, not ready yet <span className="count">{waiting.length}</span></h2>
+          {waiting.length ? <div className="pickgrid">{waiting.map((b) => <ReleaseCard key={b.id} book={card(b)} />)}</div>
+            : <p className="muted">No other pickups due today.</p>}
+        </section>
+
+        <section className="panel" aria-labelledby="done-h">
+          <h2 id="done-h">Collected today <span className="count">{collected.length}</span></h2>
+          {collected.length ? (
+            <ul className="collected">
+              {collected.map((c) => (
+                <li key={c.id}>
+                  <span>
+                    <span className="tag">{c.animal.code}</span> {c.animal.productName} · <Link href={`/app/bookings/${c.booking.id}`}>{c.booking.customerName}</Link>
+                    <span className="muted small"><br />{formatTime(c.createdAt)}{c.by ? ` by ${c.by}` : ''}{c.remarks && c.remarks !== 'Collected' ? ` · ${c.remarks}` : ''}</span>
+                  </span>
+                  <Form action={undoReleaseAction} confirm={`Undo the release of ${c.animal.code}? It goes back to ready for pickup.`}>
+                    <input type="hidden" name="id" value={c.animal.id} />
+                    <button className="btn ghost small">Undo</button>
+                  </Form>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted">Nothing collected yet today.</p>}
+        </section>
+      </div>
+    </>
+  );
+}
