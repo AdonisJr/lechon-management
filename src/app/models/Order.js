@@ -71,7 +71,7 @@ const OrderSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['pending', 'confirmed', 'preparing', 'cooking', 'packed', 'picked_up', 'ready', 'delivered', 'cancelled'],
+        enum: ['pending', 'confirmed', 'preparing', 'cooking', 'cooked', 'packed', 'picked_up', 'ready', 'delivered', 'cancelled'],
         default: 'pending',
     },
     slotId: {

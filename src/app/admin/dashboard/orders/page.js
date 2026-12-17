@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/app/components/Sidebar';
 import { requireAuth } from '@/app/utils/auth';
 import { ordersAPI, lechonSlotsAPI } from '@/app/utils/apiServices';
-import { formatDateLong, formatTime12Hour, formatDateTime, getCurrentDateFormatted, getCurrentTimeFormatted } from '@/app/utils/dateUtils';
+import { formatDateLong, formatTime12Hour, formatDateTime, getCurrentDateFormatted, getCurrentTimeFormatted, getLocalDateString } from '@/app/utils/dateUtils';
 
 export default function LechonOrders() {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [orders, setOrders] = useState([]);
@@ -147,7 +147,7 @@ export default function LechonOrders() {
                 await ordersAPI.update(editingOrder._id, submitData);
             } else {
                 // For new orders, automatically set current date and time
-                submitData.dateReceived = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+                submitData.dateReceived = getLocalDateString(); // YYYY-MM-DD format
                 submitData.timeReceived = new Date().toTimeString().slice(0, 5); // HH:MM format
                 await ordersAPI.create(submitData);
             }
@@ -417,6 +417,7 @@ export default function LechonOrders() {
                                         <option value="confirmed">Confirmed</option>
                                         <option value="preparing">Preparing</option>
                                         <option value="cooking">Cooking</option>
+                                        <option value="cooked">Cooked</option>
                                         <option value="packed">Packed</option>
                                         <option value="ready">Ready</option>
                                         <option value="picked_up">Picked Up</option>
@@ -761,6 +762,7 @@ export default function LechonOrders() {
                                                     <option value="pending">Pending</option>
                                                     <option value="confirmed">Confirmed</option>
                                                     <option value="preparing">Preparing</option>
+                                                    <option value="cooked">Cooked</option>
                                                     <option value="ready">Ready</option>
                                                     <option value="delivered">Delivered</option>
                                                     <option value="cancelled">Cancelled</option>

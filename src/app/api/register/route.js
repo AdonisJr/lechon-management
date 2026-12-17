@@ -7,7 +7,7 @@ export async function POST(request) {
   try {
     await connectToDatabase();
 
-    const { name, email, password, role = 'user' } = await request.json();
+    const { name, email, password } = await request.json();
 
     if (!name || !email || !password) {
       return NextResponse.json({ error: 'Name, email, and password are required' }, { status: 400 });
@@ -28,7 +28,7 @@ export async function POST(request) {
       name,
       email,
       password: hashedPassword,
-      role,
+      role: 'user', // Never take the role from a public request
     });
 
     return NextResponse.json({

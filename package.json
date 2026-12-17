@@ -5,21 +5,33 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "db:local": "node scripts/local-db.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.js",
+    "db:admin": "node --env-file-if-exists=.env.local scripts/create-admin.js"
   },
   "dependencies": {
-    "axios": "^1.13.2",
+    "axios": "^1.22.0",
     "bcryptjs": "^3.0.3",
+    "drizzle-orm": "^0.45.4",
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^6.21.0",
     "mongoose": "^8.20.4",
-    "next": "16.1.1",
+    "next": "^16.5.2",
+    "pg": "^8.23.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-icons": "^5.5.0"
+    "react-icons": "^5.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@tailwindcss/postcss": "^4",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4"
-  }
+  },
+  "type": "module"
 }
