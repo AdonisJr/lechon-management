@@ -87,6 +87,12 @@ const schemas = {
     tagNumber: optional('Tag number', 30),
     remarks: optional('Note', 300),
   }),
+  prepStep: z.object({
+    to: z.enum(['preparing', 'prepared'], { message: 'Refresh the page and try again.' }),
+    animalIds: json(z.array(id).min(1, 'Pick at least one animal.').max(100, 'Pick at most 100 animals at a time.')),
+    staffId: optionalId,
+    notes: optional('Note', 300),
+  }),
   paymentMethod: z.object({ name: text('Name', 40) }),
   newUser: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), password }),
   user: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), active: box }),

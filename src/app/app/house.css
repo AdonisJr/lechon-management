@@ -304,3 +304,7 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
 .ani{flex-wrap:wrap;max-width:100%}
 .ani .code,.ani .prod,.ani .mark{flex:none;white-space:nowrap}
 @media(max-width:700px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Preparation board: three tabs stay in one row on phones */
+@media(max-width:700px){.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.three a{justify-content:center;gap:6px;padding:0 6px}}
+.prepline{margin-top:6px}
+.prep .acts>details:not([open]){flex:0 0 auto}

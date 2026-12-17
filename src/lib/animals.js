@@ -81,3 +81,20 @@ export const stages = {
   ready: { label: 'Ready to retrieve', statuses: ['ready_for_retrieval'] },
   retrieved: { label: 'Retrieved today', statuses: ['retrieved'] },
 };
+
+/** Ready to be prepared: retrieved from the slaughterhouse, or kept in our storage (such as freezer bellies). */
+export const awaitingPrep = ['retrieved', 'in_storage'];
+
+/** Preparation board tabs. */
+export const prepStages = {
+  waiting: { label: 'Waiting', statuses: awaitingPrep },
+  preparing: { label: 'Preparing', statuses: ['preparing'] },
+  prepared: { label: 'Prepared', statuses: ['prepared'] },
+};
+
+/** What can be done next on the Preparation board. "Mark prepared" from waiting records start and finish together. */
+export function prepActions(status) {
+  if (awaitingPrep.includes(status)) return [{ to: 'preparing', action: 'Start preparing' }, { to: 'prepared', action: 'Mark prepared' }];
+  if (status === 'preparing') return [{ to: 'prepared', action: 'Finish' }];
+  return [];
+}

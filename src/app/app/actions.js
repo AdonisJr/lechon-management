@@ -12,6 +12,7 @@ import * as bookings from '@/server/services/bookings';
 import * as catalog from '@/server/services/catalog';
 import * as customers from '@/server/services/customers';
 import { recordPayment } from '@/server/services/payments';
+import * as prep from '@/server/services/preparation';
 import * as settings from '@/server/services/settings';
 import * as slaughter from '@/server/services/slaughterhouse';
 import * as users from '@/server/services/users';
@@ -178,5 +179,14 @@ export const slaughterStepAction = async (fd) => run('slaughterhouse.manage', as
 
 export const undoStepAction = async (fd) => run('slaughterhouse.manage', async (db, user) => {
   await slaughter.undoStep(db, user, readId(fd.get('id')));
+  return { message: 'Step undone.' };
+});
+
+export const prepStepAction = async (fd) => run('preparation.manage', async (db, user) => {
+  const { count } = await prep.prepStep(db, user, read(fd, 'prepStep'));
+  return { message: count > 1 ? `${count} animals updated.` : 'Updated.' };
+});
+export const undoPrepAction = async (fd) => run('preparation.manage', async (db, user) => {
+  await prep.undoPrep(db, user, readId(fd.get('id')));
   return { message: 'Step undone.' };
 });

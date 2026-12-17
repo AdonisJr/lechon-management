@@ -4,13 +4,14 @@ import { formatDay, formatTime, manilaDay } from '@/lib/manila';
 import { getDb } from '@/server/db/client';
 import { board, listSlaughterhouses, pickupWindows, slaughterCounts } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
+import BoardFilters from '../../BoardFilters';
 import Icon from '../../Icon';
 import Board from './Board';
-import Filters from './Filters';
 
 export const metadata = { title: 'Slaughterhouse' };
 
 const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
+const serviceOptions = [['ORDER', 'ORDER only'], ['LABOR', 'LABOR only']];
 const stampOf = { delivered: 'deliveredAt', received: 'receivedAt', slaughtered: 'slaughteredAt', ready_for_retrieval: 'readyAt', retrieved: 'retrievedAt' };
 
 export default async function Slaughterhouse({ searchParams }) {
@@ -82,8 +83,16 @@ export default async function Slaughterhouse({ searchParams }) {
         {!open.length && (
           <p className="say">No slaughterhouse is set up yet. An admin can add one in <Link href="/app/settings#slaughterhouses">Settings</Link>.</p>
         )}
-        <Filters tab={tab} values={values} houses={houses.map(({ id, name, active }) => ({ id, name, active }))}
-          statusOptions={statusOptions} whenOptions={whenOptions} shown={cards.length} total={tabCounts[tab]} />
+        <BoardFilters path="/app/slaughterhouse" tab={tab} values={values} shown={cards.length} total={tabCounts[tab]}
+          chips={houses.length > 1 && tab !== 'deliver'
+            ? { key: 'house', label: 'Slaughterhouse', options: houses.map((h) => [String(h.id), `${h.name}${h.active ? '' : ' (inactive)'}`]) }
+            : null}
+          selects={[
+            ...(statusOptions.length ? [{ key: 'status', label: 'Status', all: 'Status: all', options: statusOptions }] : []),
+            { key: 'service', label: 'Service', all: 'Type: all', options: serviceOptions },
+            { key: 'when', label: 'Pickup date', all: 'Pickup: any day', options: whenOptions },
+          ]}
+          placeholder="Search code, customer, phone, tag, booking…" />
         <Board key={JSON.stringify([tab, values])} tab={tab} cards={cards} houses={open} filtered={Object.values(values).some(Boolean)} />
       </div>
     </>

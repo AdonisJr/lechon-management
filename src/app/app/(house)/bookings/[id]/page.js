@@ -64,6 +64,13 @@ export default async function Booking({ params }) {
                       {a.trip.deliveredByName && <> · brought by {a.trip.deliveredByName}</>}
                     </p>
                   )}
+                  {a.prep && (
+                    <p className="muted small prepline">
+                      Prepared by <b className="ink">{a.prep.staffName}</b> · started {formatDateTime(a.prep.startedAt)}
+                      {a.prep.finishedAt && <> · finished {formatDateTime(a.prep.finishedAt)}</>}
+                      {a.prep.notes && <><br />{a.prep.notes}</>}
+                    </p>
+                  )}
                   {a.history.length > 1 && (
                     <details className="more">
                       <summary>History</summary>

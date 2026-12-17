@@ -81,3 +81,12 @@ Rules in `src/server/services/slaughterhouse.js`; the steps are listed in `slaug
   - Undoing "delivered" sets `voided_at` instead of deleting the row.
   - A tag is unique per slaughterhouse while `tag_closed_at` is empty. It closes on retrieval or when the booking is cancelled, and then the number can be reused.
 - Steps go in order, one at a time: awaiting delivery → delivered → received → slaughtered → ready for retrieval → retrieved. Products that skip the slaughterhouse are in storage from the start, or move from awaiting delivery straight to in storage when the customer drops theirs off.
+
+## New system: preparation (PostgreSQL)
+
+Rules in `src/server/services/preparation.js`; the tabs and actions are `prepStages` and `prepActions` in `src/lib/animals.js`.
+
+- **preparation_records**: one per animal while `voided_at` is empty: who prepares it (`staff_id`), when it started and who recorded that, when it finished and who recorded that, and notes.
+  - Undoing a start (or a "mark prepared") sets `voided_at`; undoing a finish clears `finished_at`.
+- Statuses: retrieved or in storage → preparing → prepared. Only prepared animals will be offered for cooking slots (LCH-22).
+- Cook-by time is pickup minus the product's cooking minutes. An animal not yet prepared by then is late.

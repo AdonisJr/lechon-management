@@ -29,3 +29,6 @@ export const formatTime = (at) =>
   new Intl.DateTimeFormat('en-PH', { timeStyle: 'short', timeZone }).format(new Date(at));
 
 export const isTime = (text) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text ?? '');
+
+/** The calendar day n days after (or before, if negative) a 'YYYY-MM-DD' day. */
+export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

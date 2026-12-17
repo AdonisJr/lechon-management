@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { atSlaughterhouse, initialStatus, isUntouched, routeFor } from '../../lib/animals.js';
 import { progress, summarize } from '../../lib/bookings.js';
-import { manilaDay, manilaMoment } from '../../lib/manila.js';
+import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
 import {
   animalStatusHistory, animals, bookingCounters, bookingItems, bookings, customers, packages, paymentMethods,
   payments, products, slaughterhouseRecords, slaughterhouses, users,
@@ -10,6 +10,7 @@ import { UserError } from '../errors.js';
 import { audit } from './audit.js';
 import { phoneKey, saveCustomer } from './customers.js';
 import { addPayment } from './payments.js';
+import { prepRecordsFor } from './preparation.js';
 import { closeTags } from './slaughterhouse.js';
 
 const PAGE_SIZE = 30;
@@ -114,6 +115,7 @@ export async function getBooking(db, id) {
       .innerJoin(slaughterhouses, eq(slaughterhouses.id, slaughterhouseRecords.slaughterhouseId))
       .where(and(inArray(slaughterhouseRecords.animalId, herdIds), isNull(slaughterhouseRecords.voidedAt)))
     : [];
+  const preps = await prepRecordsFor(db, herdIds);
   const history = herdIds.length
     ? await db.select({ entry: animalStatusHistory, by: users.name }).from(animalStatusHistory)
       .leftJoin(users, eq(users.id, animalStatusHistory.userId))
@@ -132,9 +134,11 @@ export async function getBooking(db, id) {
     animals: herd.map((a) => {
       const { item, productName } = items.find((i) => i.item.id === a.bookingItemId);
       const trip = trips.find((t) => t.trip.animalId === a.id);
+      const prep = preps.find((p) => p.record.animalId === a.id);
       return {
         ...a, productName, service: item.service, quantity: item.quantity,
         trip: trip ? { ...trip.trip, slaughterhouse: trip.house } : null,
+        prep: prep ? { ...prep.record, staffName: prep.staffName, finishedByName: prep.finishedByName } : null,
         history: history.filter((h) => h.entry.animalId === a.id).map((h) => ({ ...h.entry, by: h.by })),
       };
     }),
@@ -304,7 +308,6 @@ export async function cancelBooking(db, actor, id, reason, { force = false } = {
 }
 
 /** Today's bookings and pickups, for the dashboard. */
-const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Numbers for the Today page. */
 export async function todayCounts(db) {

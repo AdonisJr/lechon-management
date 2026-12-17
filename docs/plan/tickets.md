@@ -130,6 +130,8 @@ Products that skip the slaughterhouse start at `in_storage` and go straight to `
 | LCH-25 | Cooking now: start, finish, mark ready | M | 22 | Saves actual times and staff; each animal is matched by tag or label; payment status does not matter |
 | LCH-40 | Freezer stock and labels (optional) | S | 09, 19 | Shows bellies in stock and promised to bookings; prints a label for each |
 
+**LCH-19 done December 17, 2026.** Decisions: the board has three tabs (Waiting, Preparing, Prepared); animals wait once retrieved or in storage. Start saves who prepares it (the person recording it unless they pick another active account), the time and a note; Finish saves the time and a note. "Mark prepared" records start and finish together, and undoing it goes straight back to waiting. Thawing frozen bellies counts as preparing. Cards are ordered and flagged by cook-by time (pickup minus the product's cooking time). Several animals can be started or finished together. Staff have `preparation.manage`. Migration `0005_preparation` must be applied with `npm run db:migrate`.
+
 ## Phase 5: Pickup and payments
 
 | Ticket | Work | Size | Needs | Done when |

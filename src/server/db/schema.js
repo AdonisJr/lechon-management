@@ -240,3 +240,21 @@ export const slaughterhouseRecords = pgTable('slaughterhouse_records', {
     .where(sql`${t.tagNumber} is not null and ${t.tagClosedAt} is null and ${t.voidedAt} is null`),
   index('slaughter_records_house_idx').on(t.slaughterhouseId),
 ]);
+
+// One per animal while not voided. Start and finish save the time and who; undo voids or reopens it (LCH-19).
+export const preparationRecords = pgTable('preparation_records', {
+  id: id(),
+  animalId: integer().notNull().references(() => animals.id),
+  staffId: integer().notNull().references(() => users.id), // who prepares it
+  startedAt: time().notNull(),
+  startedBy: integer().notNull().references(() => users.id), // who recorded the start
+  finishedAt: time(),
+  finishedBy: integer().references(() => users.id),
+  notes: text(),
+  voidedAt: time(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('preparation_records_one_open').on(t.animalId).where(sql`${t.voidedAt} is null`),
+  index('preparation_records_staff_idx').on(t.staffId),
+]);
