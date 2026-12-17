@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { logOutAction } from './actions';
+import { version } from '@/lib/changelog';
 import Brand from './Brand';
 import Icon from './Icon';
 
@@ -13,7 +14,7 @@ export default function Nav({ items, user }) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const current = (href) => (href === '/app' ? path === '/app' : path.startsWith(href));
-  const here = items.find((i) => current(i.href))?.label ?? (path === '/app/account' ? 'Account' : '');
+  const here = items.find((i) => current(i.href))?.label ?? ({ '/app/account': 'Account', '/app/whats-new': "What's new" }[path] ?? '');
 
   return (
     <nav aria-label="Main" className={open ? 'open' : ''}>
@@ -34,6 +35,7 @@ export default function Nav({ items, user }) {
         <div className="me"><b>{user.name}</b>{user.role === 'admin' ? 'Admin' : 'Staff'}</div>
         <Link href="/app/account" aria-current={path === '/app/account' ? 'page' : undefined}><Icon name="account" />Account</Link>
         <form action={logOutAction}><button><Icon name="logout" />Log out</button></form>
+        <Link href="/app/whats-new" className="version" aria-current={path === '/app/whats-new' ? 'page' : undefined}>Version {version} · What&rsquo;s new</Link>
       </div>
     </nav>
   );

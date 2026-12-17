@@ -389,3 +389,10 @@ details.earlier input{max-width:220px}
 .paylist li.voided .amt{text-decoration:line-through;color:var(--faint)}
 .paylist .bad{color:var(--bad)}
 @media(max-width:600px){.payfilter label{min-width:0;flex:1 1 45%}.paylist .time{width:56px}}
+/* Version and What's new */
+.menu a.version{font-size:12px;color:var(--faint);min-height:0;padding:10px 12px;font-weight:500}
+.menu a.version:hover{color:var(--e2)}
+.menu a.version[aria-current]{background:none;box-shadow:none;color:var(--e2);font-weight:700}
+.release h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.release ul{margin:0;padding-left:20px;display:grid;gap:6px;list-style:disc}
+.release li{display:list-item}
