@@ -15,7 +15,7 @@ flowchart LR
 | Path | Purpose |
 |---|---|
 | `/` | Landing page |
-| `/login`, `/register` | Authentication |
+| `/login`, `/` | The new system's sign-in and Today screens (rewrites in `next.config.mjs`); the old login and register were removed |
 | `/admin/dashboard` | Overview; the figures shown are hard-coded placeholders |
 | `/admin/dashboard/orders` | Manage orders, assign slots |
 | `/admin/dashboard/slots` | Manage slots, finish cooking, view history |
@@ -33,7 +33,7 @@ Each handler verifies the token, connects to the database, runs its query and re
 
 ## Authentication
 
-1. `POST /api/login` checks the bcrypt hash and returns a JWT holding `userId`, `email` and `role`. It has no expiry.
+1. (Removed.) `POST /api/login` checked the bcrypt hash and returns a JWT holding `userId`, `email` and `role`. It has no expiry.
 2. The browser keeps `token` and `user` in localStorage.
 3. The axios client adds `Authorization: Bearer <token>`. On a 401 it clears both and goes to `/login`.
 
@@ -42,6 +42,5 @@ Each handler verifies the token, connects to the database, runs its query and re
 | Orders, slots | Any logged-in user |
 | List, create, update, delete users | Admins, checked against the database |
 | Get one user | Any logged-in user |
-| `login`, `register` | Anyone |
 
 The admin check on pages runs in the browser and protects nothing by itself.

@@ -11,8 +11,8 @@ These issues are in the old system (`/admin`). The new system (`/app`) replaces 
 | # | Issue | Where | Fix |
 |---|---|---|---|
 | S4 | If `JWT_SECRET` is missing, a public placeholder signs tokens | Every route using JWT | Fail when it is missing |
-| S5 | Tokens never expire | `api/login/route.js` | Set `expiresIn`, after fixing B5 |
-| S6 | Orders and slots have no role check, and self-registration is open, so any registered account can read, change and delete them through the API | `api/orders`, `api/lechon_slot` | Check the role |
+| S5 | Tokens already issued never expire (login removed, so no new ones) | old JWTs | Retire the old system (LCH-36) |
+| S6 | Orders and slots have no role check, so any account holding an old token can read, change and delete them through the API | `api/orders`, `api/lechon_slot` | Check the role |
 
 ## Bugs
 

@@ -130,12 +130,6 @@ export const lechonSlotsAPI = {
 
 // Auth API
 export const authAPI = {
-  // Login
-  login: (credentials) => api.post('/api/login', credentials),
-
-  // Register
-  register: (userData) => api.post('/api/register', userData),
-
   // Check auth status (if needed)
   check: () => api.get('/api/auth/check'),
 };

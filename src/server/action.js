@@ -11,7 +11,7 @@ import { currentUser } from './session.js';
  */
 export async function run(permission, work) {
   const user = await currentUser();
-  if (!user) return { error: 'Your session has ended. Log in again.', to: '/app/login' };
+  if (!user) return { error: 'Your session has ended. Log in again.', to: '/login' };
   if (!can(user, permission)) return { error: 'You do not have permission to do that.' };
   try {
     return { ok: true, ...(await work(getDb(), user)) };

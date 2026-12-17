@@ -2,11 +2,11 @@
 
 Admin app for a lechon (roast) business. Two systems live side by side until LCH-36 retires the old one:
 
-| | New system (`/app`) | Old system (`/admin`, `/api`) |
+| | New system (`/app`, also at `/` and `/login`) | Old system (`/admin`, `/api`) |
 |---|---|---|
 | Data | PostgreSQL on Neon, Drizzle ORM | MongoDB, Mongoose |
 | Code | `src/server/`, `src/lib/`, `src/app/app/` | `src/app/api/`, `src/app/models/`, `src/app/admin/` |
-| State | Being built, ticket by ticket | Live; change only to fix bugs |
+| State | Being built, ticket by ticket | Login removed, so no one can sign in; code and data stay until LCH-36 moves the data |
 
 Next.js 16 App Router, React 19, plain JavaScript (no TypeScript). `package.json` has `"type": "module"`.
 
@@ -41,5 +41,6 @@ Next.js 16 App Router, React 19, plain JavaScript (no TypeScript). `package.json
 
 ## More
 
+- Branches: work on `adonis`, then `/pr-to-develop` opens a pull request into `develop`; Adonis merges by hand. `master` is production.
 - Build plan and decisions: [docs/plan/tickets.md](docs/plan/tickets.md). Mark tickets done there.
 - Wiki: [docs/wiki/README.md](docs/wiki/README.md). Known issues in the old system: [known-issues.md](docs/wiki/known-issues.md).
