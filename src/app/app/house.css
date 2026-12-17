@@ -304,3 +304,35 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
 .ani{flex-wrap:wrap;max-width:100%}
 .ani .code,.ani .prod,.ani .mark{flex:none;white-space:nowrap}
 @media(max-width:700px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Preparation board: three tabs stay in one row on phones */
+@media(max-width:700px){.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.three a{justify-content:center;gap:6px;padding:0 6px}}
+.prepline{margin-top:6px}
+.prep .acts>details:not([open]){flex:0 0 auto}
+
+/* Cooking */
+.panel h2 .count,section>h2 .count{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 8px;margin-left:6px;border-radius:999px;background:var(--stone);font-size:13px;vertical-align:middle}
+.cookstats{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+.slotgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.slotgrid.one{max-width:520px}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);display:grid;gap:10px}
+.slot.cooking{border-color:var(--rose-line);background:linear-gradient(180deg,#fff6f2,#fff)}
+.slot.loading{border-color:#f3d48e;background:linear-gradient(180deg,#fffaf0,#fff)}
+.slothead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.slotname{font-size:17px}
+.elapsed{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.elapsed .big{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--e3,#b3261e)}
+.inslot{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.inslot li{display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.inslot li>span:nth-child(2){flex:1;min-width:0}
+.inslot .out,.inslot .out .actions{margin:0}
+.btn.small{min-height:34px;padding:0 12px;font-size:13px}
+.slot .acts:empty{display:none}
+.slot .acts form,.slot .acts .actions,.slot .minor form,.slot .minor .actions{margin:0}
+.slot .minor{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.slot .minor .more-link{margin-left:auto}
+details.earlier{margin:6px 0 8px;font-size:14px}
+details.earlier input{max-width:220px}
+.runs{list-style:none;margin:0;padding:0}
+.runs li{padding:12px 0;border-bottom:1px solid var(--line)}
+.runs li:last-child{border-bottom:0}
+.runhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14.5px}

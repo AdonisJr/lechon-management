@@ -3,11 +3,12 @@ import { formatPesos } from '@/lib/money';
 import { getDb } from '@/server/db/client';
 import { listProducts } from '@/server/services/catalog';
 import { getSettings, listPaymentMethods } from '@/server/services/settings';
+import { listSlots } from '@/server/services/cooking';
 import { listSlaughterhouses } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
 import {
-  addPaymentMethodAction, saveSettingsAction, saveSlaughterhouseAction, togglePaymentMethodAction, toggleProductAction,
-  toggleSlaughterhouseAction,
+  addPaymentMethodAction, saveSettingsAction, saveSlaughterhouseAction, saveSlotAction, togglePaymentMethodAction, toggleProductAction,
+  toggleSlaughterhouseAction, toggleSlotAction,
 } from '../../actions';
 import Form from '../../Form';
 
@@ -29,10 +30,31 @@ function SlaughterhouseFields({ house = {} }) {
   );
 }
 
+function SlotFields({ slot = {} }) {
+  const key = slot.id ?? 'new';
+  return (
+    <>
+      <div className="grid3">
+        <div><label htmlFor={`sl-name-${key}`}>Name</label><input id={`sl-name-${key}`} name="name" defaultValue={slot.name ?? ''} required maxLength={40} placeholder="Slot 1" /></div>
+        <div>
+          <label htmlFor={`sl-size-${key}`}>Size</label>
+          <select id={`sl-size-${key}`} name="size" defaultValue={slot.size ?? 'large'}>
+            <option value="large">Large</option>
+            <option value="small">Small</option>
+          </select>
+        </div>
+        <div><label htmlFor={`sl-cap-${key}`}>Holds at once</label><input id={`sl-cap-${key}`} name="capacity" type="number" min={1} max={50} defaultValue={slot.capacity ?? 5} required /></div>
+      </div>
+      <label htmlFor={`sl-notes-${key}`}>Notes</label>
+      <input id={`sl-notes-${key}`} name="notes" defaultValue={slot.notes ?? ''} maxLength={200} placeholder="Optional" />
+    </>
+  );
+}
+
 export default async function Settings() {
   await requirePage('settings.manage');
   const db = getDb();
-  const [products, methods, values, houses] = await Promise.all([listProducts(db), listPaymentMethods(db), getSettings(db), listSlaughterhouses(db)]);
+  const [products, methods, values, houses, slots] = await Promise.all([listProducts(db), listPaymentMethods(db), getSettings(db), listSlaughterhouses(db), listSlots(db)]);
   return (
     <>
       <div className="head"><h1>Settings</h1><p>Only admins can see this page. Every change is logged.</p></div>
@@ -96,6 +118,39 @@ export default async function Settings() {
             <div className="card">
               <h3 style={{ margin: 0, fontSize: 18 }}>Add a slaughterhouse</h3>
               <Form action={saveSlaughterhouseAction} submit="Add slaughterhouse" reset><SlaughterhouseFields /></Form>
+            </div>
+          </div>
+        </section>
+
+        <section id="slots">
+          <h2>Cooking slots</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Each roaster or pit. "Holds at once" is how many animals can cook in it at the same moment; the size is a note for staff.</p>
+          <div className="plist">
+            {slots.map((sl) => (
+              <div className={`card prod${sl.active ? '' : ' off'}`} key={sl.id}>
+                <div>
+                  <b>{sl.name}</b> <span className={`pill${sl.active ? ' y' : ' off'}`}>{sl.active ? 'In use' : 'Inactive'}</span>
+                  <p className="muted" style={{ margin: '4px 0 0' }}>{sl.size === 'small' ? 'Small' : 'Large'} · holds {sl.capacity} at once{sl.notes ? ` · ${sl.notes}` : ''}</p>
+                  <details className="more">
+                    <summary>Edit</summary>
+                    <Form action={saveSlotAction} submit="Save slot">
+                      <input type="hidden" name="id" value={sl.id} />
+                      <SlotFields slot={sl} />
+                    </Form>
+                  </details>
+                </div>
+                <div className="btns">
+                  <Form action={toggleSlotAction}>
+                    <input type="hidden" name="id" value={sl.id} />
+                    <input type="hidden" name="active" value={String(!sl.active)} />
+                    <button className="btn ghost">{sl.active ? 'Deactivate' : 'Activate'}</button>
+                  </Form>
+                </div>
+              </div>
+            ))}
+            <div className="card">
+              <h3 style={{ margin: 0, fontSize: 18 }}>Add a slot</h3>
+              <Form action={saveSlotAction} submit="Add slot" reset><SlotFields /></Form>
             </div>
           </div>
         </section>

@@ -87,6 +87,28 @@ const schemas = {
     tagNumber: optional('Tag number', 30),
     remarks: optional('Note', 300),
   }),
+  prepStep: z.object({
+    to: z.enum(['preparing', 'prepared'], { message: 'Refresh the page and try again.' }),
+    animalIds: json(z.array(id).min(1, 'Pick at least one animal.').max(100, 'Pick at most 100 animals at a time.')),
+    staffId: optionalId,
+    notes: optional('Note', 300),
+  }),
+  slot: z.object({
+    name: text('Name', 40),
+    size: z.enum(['small', 'large'], { message: 'Pick small or large.' }),
+    capacity: z.coerce.number().int('Capacity must be a whole number.').min(1, 'Capacity must be at least 1.').max(50, 'Capacity can be at most 50.'),
+    notes: optional('Notes', 200),
+  }),
+  load: z.object({
+    slotId: z.preprocess(blank, z.coerce.number({ message: 'Pick a slot.' }).int().positive('Pick a slot.')),
+    animalIds: json(z.array(id).min(1, 'Pick at least one animal.').max(50, 'Pick fewer animals.')),
+  }),
+  cookTime: z.object({
+    slotId: id,
+    // Left empty: now. Otherwise a time earlier today, for when someone forgot to tap.
+    time: z.preprocess(blank, z.union([z.literal(''), z.string().refine(isTime, 'Enter the time as HH:MM.')])).transform((v) => v || null),
+    notes: optional('Note', 300),
+  }),
   paymentMethod: z.object({ name: text('Name', 40) }),
   newUser: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), password }),
   user: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), active: box }),

@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { manilaDay, manilaMoment } from '@/lib/manila';
 import { run } from '@/server/action';
 import { getDb } from '@/server/db/client';
 import { UserError } from '@/server/errors';
@@ -12,6 +13,8 @@ import * as bookings from '@/server/services/bookings';
 import * as catalog from '@/server/services/catalog';
 import * as customers from '@/server/services/customers';
 import { recordPayment } from '@/server/services/payments';
+import * as cooking from '@/server/services/cooking';
+import * as prep from '@/server/services/preparation';
 import * as settings from '@/server/services/settings';
 import * as slaughter from '@/server/services/slaughterhouse';
 import * as users from '@/server/services/users';
@@ -179,4 +182,47 @@ export const slaughterStepAction = async (fd) => run('slaughterhouse.manage', as
 export const undoStepAction = async (fd) => run('slaughterhouse.manage', async (db, user) => {
   await slaughter.undoStep(db, user, readId(fd.get('id')));
   return { message: 'Step undone.' };
+});
+
+export const prepStepAction = async (fd) => run('preparation.manage', async (db, user) => {
+  const { count } = await prep.prepStep(db, user, read(fd, 'prepStep'));
+  return { message: count > 1 ? `${count} animals updated.` : 'Updated.' };
+});
+export const undoPrepAction = async (fd) => run('preparation.manage', async (db, user) => {
+  await prep.undoPrep(db, user, readId(fd.get('id')));
+  return { message: 'Step undone.' };
+});
+
+export const saveSlotAction = async (fd) => run('settings.manage', async (db, user) => {
+  const id = fd.get('id') ? readId(fd.get('id')) : undefined;
+  await cooking.saveSlot(db, user, { id, ...read(fd, 'slot') });
+  return { message: id ? 'Saved.' : 'Slot added.' };
+});
+export const toggleSlotAction = async (fd) => run('settings.manage', async (db, user) => {
+  await cooking.setSlotActive(db, user, readId(fd.get('id')), fd.get('active') === 'true');
+  return {};
+});
+export const loadSlotAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const { count, slot } = await cooking.loadSlot(db, user, read(fd, 'load'));
+  return { message: `${count} put in ${slot}.` };
+});
+export const unloadAction = async (fd) => run('cooking.manage', async (db, user) => {
+  await cooking.unload(db, user, readId(fd.get('id')));
+  return { message: 'Taken out.' };
+});
+/** A typed HH:MM means earlier today in Manila; empty means now. */
+const cookAt = (time) => (time ? manilaMoment(manilaDay(), time) : undefined);
+export const startCookingAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const v = read(fd, 'cookTime');
+  await cooking.startCooking(db, user, { slotId: v.slotId, at: cookAt(v.time) });
+  return { message: 'Cooking started.' };
+});
+export const undoStartAction = async (fd) => run('cooking.manage', async (db, user) => {
+  await cooking.undoStart(db, user, readId(fd.get('slotId')));
+  return { message: 'Start undone.' };
+});
+export const finishCookingAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const v = read(fd, 'cookTime');
+  const { took } = await cooking.finishCooking(db, user, { slotId: v.slotId, at: cookAt(v.time), notes: v.notes });
+  return { message: `Cooked in ${took}. The slot is free.` };
 });

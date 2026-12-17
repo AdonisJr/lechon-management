@@ -81,3 +81,22 @@ Rules in `src/server/services/slaughterhouse.js`; the steps are listed in `slaug
   - Undoing "delivered" sets `voided_at` instead of deleting the row.
   - A tag is unique per slaughterhouse while `tag_closed_at` is empty. It closes on retrieval or when the booking is cancelled, and then the number can be reused.
 - Steps go in order, one at a time: awaiting delivery → delivered → received → slaughtered → ready for retrieval → retrieved. Products that skip the slaughterhouse are in storage from the start, or move from awaiting delivery straight to in storage when the customer drops theirs off.
+
+## New system: preparation (PostgreSQL)
+
+Rules in `src/server/services/preparation.js`; the tabs and actions are `prepStages` and `prepActions` in `src/lib/animals.js`.
+
+- **preparation_records**: one per animal while `voided_at` is empty: who prepares it (`staff_id`), when it started and who recorded that, when it finished and who recorded that, and notes.
+  - Undoing a start (or a "mark prepared") sets `voided_at`; undoing a finish clears `finished_at`.
+- Statuses: retrieved or in storage → preparing → prepared. Only prepared animals will be offered for cooking slots (LCH-22).
+- Cook-by time is pickup minus the product's cooking minutes. An animal not yet prepared by then is late.
+
+## New system: cooking (PostgreSQL)
+
+Rules in `src/server/services/cooking.js`.
+
+- **cooking_slots**: name (unique, any case), size (`small` or `large`, a note only), `capacity` (animals in it at once, default 5), notes, active. Listed in natural order (Slot 2 before Slot 10). A slot with animals in it cannot be deactivated.
+- **cooking_runs**: one load of a slot. Loading while `started_at` is empty, cooking until `finished_at` is set, with who started and finished it and notes. At most one open run per slot. A run emptied before starting gets `voided_at`.
+- **cooking_run_items**: the animals in a run. Taking one out before cooking starts, or cancelling its booking, sets `removed_at`.
+- Statuses: prepared → scheduled (shown "In a slot") → cooking → cooked. Undo start goes back to "In a slot"; taking out goes back to prepared.
+- The slot row is locked while it changes, so two people cannot overfill it or start it twice.

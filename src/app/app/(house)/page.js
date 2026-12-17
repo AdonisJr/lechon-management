@@ -7,6 +7,8 @@ import { getDb } from '@/server/db/client';
 import { customers, users } from '@/server/db/schema';
 import { listBookings, todayCounts } from '@/server/services/bookings';
 import { listProducts } from '@/server/services/catalog';
+import { prepCounts } from '@/server/services/preparation';
+import { cookingCounts } from '@/server/services/cooking';
 import { slaughterCounts } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
 import Clock from '../Clock';
@@ -40,13 +42,17 @@ export default async function Today() {
   const seesBookings = can(user, 'bookings.manage');
   const admin = can(user, 'settings.manage');
   const seesSlaughter = can(user, 'slaughterhouse.manage');
-  const [counts, upcoming, products, [c], [u], sh] = await Promise.all([
+  const seesPrep = can(user, 'preparation.manage');
+  const seesCooking = can(user, 'cooking.manage');
+  const [counts, upcoming, products, [c], [u], sh, prep, cooking] = await Promise.all([
     todayCounts(db),
     seesBookings ? listBookings(db, { upcoming: true }) : { rows: [] },
     listProducts(db),
     db.select({ n: count() }).from(customers).where(isNull(customers.deletedAt)),
     db.select({ n: count() }).from(users),
     seesSlaughter ? slaughterCounts(db) : null,
+    seesPrep ? prepCounts(db) : null,
+    seesCooking ? cookingCounts(db) : null,
   ]);
   const today = counts.today;
   const lastWeekDay = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
@@ -122,6 +128,37 @@ export default async function Today() {
               <div className="note">{sh.retrieved} retrieved today</div>
               <span className="ico"><Icon name="pickup" size={22} /></span>
             </a>
+          </section>
+        )}
+
+        {prep && (
+          <section className={`stats${cooking === null ? ' three' : ''}`} aria-label="Preparation and cooking">
+            <a className={`stat ${prep.late ? 'fire' : 'amber'}`} href="/app/preparation?stage=waiting">
+              <div className="k">Awaiting preparation</div>
+              <div className="v">{prep.waiting}</div>
+              <div className="note">{prep.late ? <span className="dn">{prep.late} late to cook</span> : 'Retrieved or in storage'}</div>
+              <span className="ico"><Icon name="preparation" size={22} /></span>
+            </a>
+            <a className="stat stone" href="/app/preparation?stage=preparing">
+              <div className="k">Preparing</div>
+              <div className="v">{prep.preparing}</div>
+              <div className="note">Started, not finished</div>
+              <span className="ico"><Icon name="clock" size={22} /></span>
+            </a>
+            <a className="stat mint" href="/app/preparation?stage=prepared">
+              <div className="k">Prepared</div>
+              <div className="v">{prep.prepared}</div>
+              <div className="note">Ready for a cooking slot</div>
+              <span className="ico"><Icon name="check" size={22} /></span>
+            </a>
+            {cooking !== null && (
+              <a className="stat fire" href="/app/cooking">
+                <div className="k">Cooking now</div>
+                <div className="v">{cooking.cooking}</div>
+                <div className="note">{cooking.free} slot{cooking.free === 1 ? '' : 's'} free{cooking.loading ? `, ${cooking.loading} loading` : ''}</div>
+                <span className="ico"><Icon name="cooking" size={22} /></span>
+              </a>
+            )}
           </section>
         )}
 
