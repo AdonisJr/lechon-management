@@ -8,6 +8,7 @@ import { customers, users } from '@/server/db/schema';
 import { listBookings, todayCounts } from '@/server/services/bookings';
 import { listProducts } from '@/server/services/catalog';
 import { prepCounts } from '@/server/services/preparation';
+import { cookingToday } from '@/server/services/schedule';
 import { slaughterCounts } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
 import Clock from '../Clock';
@@ -42,7 +43,8 @@ export default async function Today() {
   const admin = can(user, 'settings.manage');
   const seesSlaughter = can(user, 'slaughterhouse.manage');
   const seesPrep = can(user, 'preparation.manage');
-  const [counts, upcoming, products, [c], [u], sh, prep] = await Promise.all([
+  const seesSchedule = can(user, 'schedule.manage');
+  const [counts, upcoming, products, [c], [u], sh, prep, cooking] = await Promise.all([
     todayCounts(db),
     seesBookings ? listBookings(db, { upcoming: true }) : { rows: [] },
     listProducts(db),
@@ -50,6 +52,7 @@ export default async function Today() {
     db.select({ n: count() }).from(users),
     seesSlaughter ? slaughterCounts(db) : null,
     seesPrep ? prepCounts(db) : null,
+    seesSchedule ? cookingToday(db) : null,
   ]);
   const today = counts.today;
   const lastWeekDay = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
@@ -129,7 +132,7 @@ export default async function Today() {
         )}
 
         {prep && (
-          <section className="stats three" aria-label="Preparation">
+          <section className={`stats${cooking === null ? ' three' : ''}`} aria-label="Preparation and cooking">
             <a className={`stat ${prep.late ? 'fire' : 'amber'}`} href="/app/preparation?stage=waiting">
               <div className="k">Awaiting preparation</div>
               <div className="v">{prep.waiting}</div>
@@ -148,6 +151,14 @@ export default async function Today() {
               <div className="note">Ready for a cooking slot</div>
               <span className="ico"><Icon name="check" size={22} /></span>
             </a>
+            {cooking !== null && (
+              <a className="stat fire" href="/app/schedule">
+                <div className="k">Cooking today</div>
+                <div className="v">{cooking}</div>
+                <div className="note">Starting in a slot today</div>
+                <span className="ico"><Icon name="cooking" size={22} /></span>
+              </a>
+            )}
           </section>
         )}
 

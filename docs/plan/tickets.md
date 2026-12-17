@@ -27,19 +27,9 @@ Sizes compare tickets with each other: S is small, M is medium, L is large. Ther
 
 ### How slot space works
 
-Each animal takes a share of a slot. Any mix fits while the total stays within 100% at every moment.
+Changed December 17, 2026: no percentages for now. Every animal counts as 1 unit, and a slot holds at most 5 units at any one moment (each slot's limit can be changed in Settings). Any mix fits, including different owners. Each schedule stores its units, so shares per product or size can be added later without moving data.
 
-| Size | Share | Basis |
-|---|---|---|
-| Regular whole pig | 100% | Fills the slot |
-| Small whole pig | 75% | Leaves room for 1 belly or chicken |
-| Regular belly | 25% | 4 fit |
-| Large belly | 33% | 3 fit |
-| Chicken | 25% | Same as a belly beside a small pig |
-| Turkey | 50% | Owner accepted the starting guess |
-| Kambing | 75% | Owner accepted the starting guess |
-
-Admins can change the shares. Staff pick the size when scheduling and can override the share for an unusual animal; overrides are logged.
+Slots are marked Small or Large as a note only; small animals can go on large slots. Whole animals show a size from the booked kilos: up to 30 kg Small, 31 to 49 kg Medium, 50 kg and up Large. A large pig in a small slot asks to confirm.
 
 ### Hosting
 
@@ -129,6 +119,8 @@ Products that skip the slaughterhouse start at `in_storage` and go straight to `
 | LCH-24 | Move or remove a schedule, change its duration | M | 22 | Runs the same capacity check; only authorized users change duration |
 | LCH-25 | Cooking now: start, finish, mark ready | M | 22 | Saves actual times and staff; each animal is matched by tag or label; payment status does not matter |
 | LCH-40 | Freezer stock and labels (optional) | S | 09, 19 | Shows bellies in stock and promised to bookings; prints a label for each |
+
+**LCH-20, 21 and 22 done December 17, 2026.** Decisions: slots are added in Settings with a name, a size note and how many they hold at once (default 5); every animal is 1 unit. The check counts overlapping time and locks the slot while saving, so two people cannot overbook it. Only prepared animals can be scheduled; the start defaults to the cook-by time and the cooking time to the product's, and staff can change it for one animal (noted in its history). Finishing after pickup or a large pig in a small slot asks to confirm. Taking an animal off the schedule sends it back to prepared; cancelling a booking frees its slots. The day view is a timeline per slot on tablets and computers and a list on phones. Staff have `schedule.manage`. Migration `0006_cooking_schedule` must be applied with `npm run db:migrate`.
 
 **LCH-19 done December 17, 2026.** Decisions: the board has three tabs (Waiting, Preparing, Prepared); animals wait once retrieved or in storage. Start saves who prepares it (the person recording it unless they pick another active account), the time and a note; Finish saves the time and a note. "Mark prepared" records start and finish together, and undoing it goes straight back to waiting. Thawing frozen bellies counts as preparing. Cards are ordered and flagged by cook-by time (pickup minus the product's cooking time). Several animals can be started or finished together. Staff have `preparation.manage`. Migration `0005_preparation` must be applied with `npm run db:migrate`.
 

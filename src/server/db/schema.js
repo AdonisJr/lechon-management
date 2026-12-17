@@ -258,3 +258,39 @@ export const preparationRecords = pgTable('preparation_records', {
   uniqueIndex('preparation_records_one_open').on(t.animalId).where(sql`${t.voidedAt} is null`),
   index('preparation_records_staff_idx').on(t.staffId),
 ]);
+
+export const slotSizeEnum = pgEnum('slot_size', ['small', 'large']);
+
+// Roasting slots (pits, spits, roasters). The size is a note for staff, not a rule (LCH-20).
+export const cookingSlots = pgTable('cooking_slots', {
+  id: id(),
+  name: text().notNull(),
+  size: slotSizeEnum().notNull().default('large'),
+  capacity: integer().notNull().default(5), // units cooking at the same moment
+  notes: text(),
+  active: boolean().notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('cooking_slots_name_key').on(sql`lower(${t.name})`),
+  check('cooking_slots_capacity', sql`${t.capacity} between 1 and 50`),
+]);
+
+// When an animal cooks, and where. One per animal while not voided; removing it sets voided_at (LCH-22).
+export const cookingSchedules = pgTable('cooking_schedules', {
+  id: id(),
+  animalId: integer().notNull().references(() => animals.id),
+  slotId: integer().notNull().references(() => cookingSlots.id),
+  startAt: time().notNull(),
+  endAt: time().notNull(),
+  units: integer().notNull().default(1), // space it takes in the slot; every animal is 1 for now
+  createdBy: integer().notNull().references(() => users.id),
+  voidedAt: time(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('cooking_schedules_one_open').on(t.animalId).where(sql`${t.voidedAt} is null`),
+  index('cooking_schedules_slot_time_idx').on(t.slotId, t.startAt),
+  check('cooking_schedules_order', sql`${t.endAt} > ${t.startAt}`),
+  check('cooking_schedules_units', sql`${t.units} > 0`),
+]);

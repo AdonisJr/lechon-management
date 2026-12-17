@@ -71,6 +71,11 @@ export default async function Booking({ params }) {
                       {a.prep.notes && <><br />{a.prep.notes}</>}
                     </p>
                   )}
+                  {a.schedule && (
+                    <p className="muted small prepline">
+                      Cooking in <b className="ink">{a.schedule.slotName}</b> · {formatDateTime(a.schedule.startAt)} to {formatDateTime(a.schedule.endAt)}
+                    </p>
+                  )}
                   {a.history.length > 1 && (
                     <details className="more">
                       <summary>History</summary>

@@ -43,6 +43,13 @@
       "when": 1797518225903,
       "tag": "0005_preparation",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797520017528,
+      "tag": "0006_cooking_schedule",
+      "breakpoints": true
     }
   ]
 }

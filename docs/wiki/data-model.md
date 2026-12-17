@@ -90,3 +90,12 @@ Rules in `src/server/services/preparation.js`; the tabs and actions are `prepSta
   - Undoing a start (or a "mark prepared") sets `voided_at`; undoing a finish clears `finished_at`.
 - Statuses: retrieved or in storage → preparing → prepared. Only prepared animals will be offered for cooking slots (LCH-22).
 - Cook-by time is pickup minus the product's cooking minutes. An animal not yet prepared by then is late.
+
+## New system: cooking schedule (PostgreSQL)
+
+Rules in `src/server/services/schedule.js`.
+
+- **cooking_slots**: name (unique, any case), size (`small` or `large`, a note only), `capacity` (units cooking at the same moment, default 5), notes, active. Listed in natural order (Slot 2 before Slot 10).
+- **cooking_schedules**: one per animal while `voided_at` is empty: slot, start, end, units (1 for now), who scheduled it. Taking it off the schedule or cancelling the booking sets `voided_at`.
+- The capacity check (`peakUse`) finds the busiest moment in the new period: the period's start or the start of an overlapping schedule. The slot row is locked while saving.
+- Statuses: prepared → scheduled. Taking it off goes back to prepared. Cooking, cooked and ready come with LCH-25.

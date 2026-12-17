@@ -5,7 +5,7 @@ export const menu = [
   { label: 'Customers', href: '/app/customers', icon: 'customers', ready: true, permission: 'customers.manage' },
   { label: 'Slaughterhouse', href: '/app/slaughterhouse', icon: 'slaughterhouse', ready: true, permission: 'slaughterhouse.manage' },
   { label: 'Preparation', href: '/app/preparation', icon: 'preparation', ready: true, permission: 'preparation.manage' },
-  { label: 'Cooking schedule', href: '/app/schedule', icon: 'schedule', ticket: 'LCH-20 to LCH-24' },
+  { label: 'Cooking schedule', href: '/app/schedule', icon: 'schedule', ready: true, permission: 'schedule.manage' },
   { label: 'Cooking now', href: '/app/cooking', icon: 'cooking', ticket: 'LCH-25' },
   { label: 'Pickup', href: '/app/pickup', icon: 'pickup', ticket: 'LCH-26' },
   { label: 'Payments', href: '/app/payments', icon: 'payments', ticket: 'LCH-27 to LCH-30' },

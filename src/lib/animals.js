@@ -98,3 +98,13 @@ export function prepActions(status) {
   if (status === 'preparing') return [{ to: 'prepared', action: 'Finish' }];
   return [];
 }
+
+/**
+ * A label for whole animals by kilos: up to 30 small, under 50 medium, 50 and up large.
+ * Only for animals that go to the slaughterhouse; it is a note, not a rule.
+ */
+export function sizeOf(route, kilos) {
+  if (route !== 'slaughterhouse' || !kilos) return null;
+  const kg = Number(kilos);
+  return kg <= 30 ? 'Small' : kg < 50 ? 'Medium' : 'Large';
+}
