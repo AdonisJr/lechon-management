@@ -16,7 +16,7 @@ export const currentUser = cache(async () => {
 /** For pages: the user, after sending visitors to login and others to Today. */
 export async function requirePage(permission = 'dashboard.view') {
   const user = await currentUser();
-  if (!user) redirect('/app/login');
+  if (!user) redirect('/login');
   if (!can(user, permission)) redirect('/app');
   return user;
 }

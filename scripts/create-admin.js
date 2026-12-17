@@ -13,7 +13,7 @@ const db = getDb();
 const password = randomBytes(9).toString('base64url');
 try {
   await createUser(db, null, { name, email, role: 'admin', password });
-  console.log(`Admin created. Log in at /app/login as ${email.toLowerCase()} with: ${password}`);
+  console.log(`Admin created. Log in at /login as ${email.toLowerCase()} with: ${password}`);
   console.log('Change it on the Account page after logging in.');
 } catch (error) {
   console.error(error.message);
