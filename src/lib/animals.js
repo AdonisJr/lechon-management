@@ -10,9 +10,9 @@ export const statusLabels = {
   in_storage: 'In storage',
   preparing: 'Preparing',
   prepared: 'Prepared',
-  scheduled: 'Scheduled',
+  scheduled: 'In a slot',
   cooking: 'Cooking',
-  cooked: 'Cooked',
+  cooked: 'Preparing for pickup', // out of the slot cooked, being chopped and packed
   ready_for_pickup: 'Ready for pickup',
   collected: 'Collected',
   cancelled: 'Cancelled',
@@ -81,3 +81,30 @@ export const stages = {
   ready: { label: 'Ready to retrieve', statuses: ['ready_for_retrieval'] },
   retrieved: { label: 'Retrieved today', statuses: ['retrieved'] },
 };
+
+/** Ready to be prepared: retrieved from the slaughterhouse, or kept in our storage (such as freezer bellies). */
+export const awaitingPrep = ['retrieved', 'in_storage'];
+
+/** Preparation board tabs. */
+export const prepStages = {
+  waiting: { label: 'Waiting', statuses: awaitingPrep },
+  preparing: { label: 'Preparing', statuses: ['preparing'] },
+  prepared: { label: 'Prepared', statuses: ['prepared'] },
+};
+
+/** What can be done next on the Preparation board. "Mark prepared" from waiting records start and finish together. */
+export function prepActions(status) {
+  if (awaitingPrep.includes(status)) return [{ to: 'preparing', action: 'Start preparing' }, { to: 'prepared', action: 'Mark prepared' }];
+  if (status === 'preparing') return [{ to: 'prepared', action: 'Finish' }];
+  return [];
+}
+
+/**
+ * A label for whole animals by kilos: up to 30 small, under 50 medium, 50 and up large.
+ * Only for animals that go to the slaughterhouse; it is a note, not a rule.
+ */
+export function sizeOf(route, kilos) {
+  if (route !== 'slaughterhouse' || !kilos) return null;
+  const kg = Number(kilos);
+  return kg <= 30 ? 'Small' : kg < 50 ? 'Medium' : 'Large';
+}

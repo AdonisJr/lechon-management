@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { manilaDay, manilaMoment } from '@/lib/manila';
 import { run } from '@/server/action';
 import { getDb } from '@/server/db/client';
 import { UserError } from '@/server/errors';
@@ -12,6 +13,9 @@ import * as bookings from '@/server/services/bookings';
 import * as catalog from '@/server/services/catalog';
 import * as customers from '@/server/services/customers';
 import { recordPayment } from '@/server/services/payments';
+import * as cooking from '@/server/services/cooking';
+import * as pickup from '@/server/services/pickup';
+import * as prep from '@/server/services/preparation';
 import * as settings from '@/server/services/settings';
 import * as slaughter from '@/server/services/slaughterhouse';
 import * as users from '@/server/services/users';
@@ -179,4 +183,79 @@ export const slaughterStepAction = async (fd) => run('slaughterhouse.manage', as
 export const undoStepAction = async (fd) => run('slaughterhouse.manage', async (db, user) => {
   await slaughter.undoStep(db, user, readId(fd.get('id')));
   return { message: 'Step undone.' };
+});
+
+export const prepStepAction = async (fd) => run('preparation.manage', async (db, user) => {
+  const { count } = await prep.prepStep(db, user, read(fd, 'prepStep'));
+  return { message: count > 1 ? `${count} animals updated.` : 'Updated.' };
+});
+export const undoPrepAction = async (fd) => run('preparation.manage', async (db, user) => {
+  await prep.undoPrep(db, user, readId(fd.get('id')));
+  return { message: 'Step undone.' };
+});
+
+export const saveSlotAction = async (fd) => run('settings.manage', async (db, user) => {
+  const id = fd.get('id') ? readId(fd.get('id')) : undefined;
+  await cooking.saveSlot(db, user, { id, ...read(fd, 'slot') });
+  return { message: id ? 'Saved.' : 'Slot added.' };
+});
+export const toggleSlotAction = async (fd) => run('settings.manage', async (db, user) => {
+  await cooking.setSlotActive(db, user, readId(fd.get('id')), fd.get('active') === 'true');
+  return {};
+});
+export const loadSlotAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const { count, slot } = await cooking.loadSlot(db, user, read(fd, 'load'));
+  return { message: `${count} put in ${slot}.` };
+});
+export const unloadAction = async (fd) => run('cooking.manage', async (db, user) => {
+  await cooking.unload(db, user, readId(fd.get('id')));
+  return { message: 'Taken out.' };
+});
+/** A typed HH:MM means earlier today in Manila; empty means now. */
+const cookAt = (time) => (time ? manilaMoment(manilaDay(), time) : undefined);
+export const startCookingAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const v = read(fd, 'cookTime');
+  await cooking.startCooking(db, user, { slotId: v.slotId, at: cookAt(v.time) });
+  return { message: 'Cooking started.' };
+});
+export const undoStartAction = async (fd) => run('cooking.manage', async (db, user) => {
+  await cooking.undoStart(db, user, readId(fd.get('slotId')));
+  return { message: 'Start undone.' };
+});
+export const finishCookingAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const v = read(fd, 'cookTime');
+  const { took } = await cooking.finishCooking(db, user, { slotId: v.slotId, at: cookAt(v.time), notes: v.notes });
+  return { message: `Cooked in ${took}. The slot is free.` };
+});
+export const finishAnimalAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const { took, freed, slot } = await cooking.finishAnimal(db, user, { animalId: readId(fd.get('id')) });
+  return { message: `Cooked in ${took}.${freed ? ` ${slot} is free.` : ''}` };
+});
+export const moveAnimalAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const { from, to } = await cooking.moveAnimal(db, user, read(fd, 'move'));
+  return { message: `Moved from ${from} to ${to}.` };
+});
+export const cookAgainAction = async (fd) => run('cooking.manage', async (db, user) => {
+  const { slot, started } = await cooking.cookAgain(db, user, read(fd, 'move'));
+  return { message: started ? `Cooking again in ${slot}.` : `In ${slot}, waiting to start.` };
+});
+export const readyAction = async (fd) => run('cooking.manage', async (db, user) => {
+  await cooking.markReady(db, user, [readId(fd.get('id'))]);
+  return { message: 'Ready for pickup.' };
+});
+export const undoReadyAction = async (fd) => run('cooking.manage', async (db, user) => {
+  await cooking.undoReady(db, user, readId(fd.get('id')));
+  return { message: 'Back to preparing for pickup.' };
+});
+export const releaseAction = async (fd) => run('pickup.manage', async (db, user) => {
+  const { count, status } = await pickup.release(db, user, read(fd, 'release'), { force: fd.get('force') === '1' });
+  return { message: `Released ${count}.${status === 'completed' ? ' Booking completed.' : ''}` };
+});
+export const undoReleaseAction = async (fd) => run('pickup.manage', async (db, user) => {
+  await pickup.undoRelease(db, user, readId(fd.get('id')));
+  return { message: 'Back to ready for pickup.' };
+});
+export const noticeAction = async (fd) => run('pickup.manage', async (db, user) => {
+  await pickup.addNotice(db, user, read(fd, 'notice'));
+  return { message: 'Noted.' };
 });

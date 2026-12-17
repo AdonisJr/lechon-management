@@ -1,0 +1,81 @@
+// Releases, newest first. The first entry is the app's version: package.json must match it (tests check).
+// Versions follow MAJOR.MINOR.PATCH from 1.0.0: a new feature raises MINOR (1.0.0 to 1.1.0), a fix raises
+// PATCH (1.0.0 to 1.0.1). When a new version reaches master, GitHub tags it and publishes a release with these notes.
+// Written for the people using the app, in plain words. Dates are Manila days. The 0.x entries are the work before 1.0.0.
+
+export const changelog = [
+  {
+    version: '1.0.0',
+    date: '2026-12-18',
+    title: 'First release',
+    changes: [
+      'Bookings, customers and payments, with each animal tracked on its own from booking to pickup.',
+      'Slaughterhouse, Preparation, Cooking and Pickup boards for each step of the work.',
+      'Payments page with totals per method.',
+      'The menu shows the app version. Tap it to see what changed in each release.',
+    ],
+  },
+  {
+    version: '0.6.0',
+    date: '2026-12-18',
+    title: 'Payments',
+    changes: [
+      'New Payments page: every payment for a day, a week, a month or any dates, with totals per method (cash, GCash and others).',
+      'Filter payments by method or kind, or search by booking number, customer or reference.',
+      'Take a payment on the pickup card, without opening the booking.',
+      'A command for clearing test data before the business starts using the app (npm run db:reset).',
+    ],
+  },
+  {
+    version: '0.5.0',
+    date: '2026-12-18',
+    title: 'Pickup',
+    changes: [
+      'New Pickup page: release cooked animals to customers one by one, with who collected them.',
+      'Bookings become Partially completed, then Completed, as their animals are collected.',
+      'Releasing while money is still owed asks to confirm first.',
+      'Record that the customer was told their order is ready.',
+      'Cooking: mark one animal done before the others, and move an animal to another slot, waiting or cooking.',
+      'Cooked animals wait under "Preparing for pickup", then are marked ready, or cooked again if they need more time.',
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-18',
+    title: 'Preparation and cooking',
+    changes: [
+      'Preparation board: waiting, preparing and prepared, ordered by when cooking must start.',
+      'Cooking slots in Settings, each holding a set number of animals.',
+      'Cooking page: put prepared animals in a slot, start and finish, with a live timer and history per slot and per booking.',
+    ],
+  },
+  {
+    version: '0.3.0',
+    date: '2026-12-17',
+    title: 'New system at the main address',
+    changes: [
+      'The new system opens at the main address and at /login. The old login is retired.',
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-12-17',
+    title: 'New system',
+    changes: [
+      'Customers, and bookings with packages, prices and deposits.',
+      'Each animal tracked on its own, with its history.',
+      'Slaughterhouse board: delivery, tag, slaughter and retrieval.',
+      'Today page, users and roles, settings.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2025-12-30',
+    title: 'First app',
+    changes: [
+      'Orders and cooking slots (the old system).',
+    ],
+  },
+];
+
+export const version = changelog[0].version;

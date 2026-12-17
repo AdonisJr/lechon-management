@@ -27,19 +27,9 @@ Sizes compare tickets with each other: S is small, M is medium, L is large. Ther
 
 ### How slot space works
 
-Each animal takes a share of a slot. Any mix fits while the total stays within 100% at every moment.
+Changed December 17, 2026: cooking is live, not planned ahead. A slot is **free**, **loading** (1 or more prepared animals put in, up to what it holds, default 5) or **cooking**. Once cooking starts nothing more goes in; Finish marks every animal in it cooked, keeps the start, finish and how long it took, and frees the slot. Every animal counts as 1; shares per product or size may come later.
 
-| Size | Share | Basis |
-|---|---|---|
-| Regular whole pig | 100% | Fills the slot |
-| Small whole pig | 75% | Leaves room for 1 belly or chicken |
-| Regular belly | 25% | 4 fit |
-| Large belly | 33% | 3 fit |
-| Chicken | 25% | Same as a belly beside a small pig |
-| Turkey | 50% | Owner accepted the starting guess |
-| Kambing | 75% | Owner accepted the starting guess |
-
-Admins can change the shares. Staff pick the size when scheduling and can override the share for an unusual animal; overrides are logged.
+Slots are marked Small or Large as a note only. Whole animals show a size from the booked kilos: up to 30 kg Small, 31 to 49 kg Medium, 50 kg and up Large.
 
 ### Hosting
 
@@ -130,6 +120,12 @@ Products that skip the slaughterhouse start at `in_storage` and go straight to `
 | LCH-25 | Cooking now: start, finish, mark ready | M | 22 | Saves actual times and staff; each animal is matched by tag or label; payment status does not matter |
 | LCH-40 | Freezer stock and labels (optional) | S | 09, 19 | Shows bellies in stock and promised to bookings; prints a label for each |
 
+**Changed December 17, 2026: the plan-ahead schedule (LCH-21 to 24) was dropped** after review: staff cook what is prepared, in whatever slot is free. **LCH-20 and LCH-25 done:** slots in Settings (name, size note, holds at once); the Cooking page lists prepared animals to put in a free or loading slot, shows each slot free, loading or cooking with a live timer and the usual cooking time, and saves who started and finished, when, how long, and notes. Taking an animal out is allowed until cooking starts; a wrong start can be undone; a start or finish can be given an earlier time today. History per slot, on the Cooking page and on each booking. Cancelling a booking takes its animals out of slots. Staff have `cooking.manage`. Migrations `0006` to `0009` must be applied with `npm run db:migrate` (0006 to 0008 add and then remove the dropped schedule table).
+
+**Added December 18, 2026:** one animal can be marked done before the others (the slot frees when the last is done), and an animal can be moved to another slot, waiting or cooking, keeping its cooking time. Both show in the slot history, on the Cooking page and on the booking. Migrations `0010` and `0011` (per-animal times, filled in for existing runs). Also on the Cooking page: cooked animals wait under **Preparing for pickup** (the `cooked` status, relabelled) to be checked, then **Ready for pickup** (with "Not ready yet" to undo), or **Cook again** in any slot with room if they need more time; every round shows in the history and on the booking.
+
+**LCH-19 done December 17, 2026.** Decisions: the board has three tabs (Waiting, Preparing, Prepared); animals wait once retrieved or in storage. Start saves who prepares it (the person recording it unless they pick another active account), the time and a note; Finish saves the time and a note. "Mark prepared" records start and finish together, and undoing it goes straight back to waiting. Thawing frozen bellies counts as preparing. Cards are ordered and flagged by cook-by time (pickup minus the product's cooking time). Several animals can be started or finished together. Staff have `preparation.manage`. Migration `0005_preparation` must be applied with `npm run db:migrate`.
+
 ## Phase 5: Pickup and payments
 
 | Ticket | Work | Size | Needs | Done when |
@@ -139,6 +135,10 @@ Products that skip the slaughterhouse start at `in_storage` and go straight to `
 | LCH-28 | Extra charges and discounts | S | 13 | Balance updates; each has a reason |
 | LCH-29 | Refunds and voids | M | 27 | Nothing is deleted; a refund cannot exceed the payment |
 | LCH-30 | Payment receipts | S | 27 | Prints payment and remaining balance |
+
+**LCH-26 done December 18, 2026.** The Pickup page lists bookings with animals ready to release, bookings due today or late that are not ready yet, and animals collected today. Ready animals are ticked and released together or one by one, with who collected them (optional) and a note; the booking becomes Partially completed, then Completed. Releasing while money is owed asks to confirm and notes the amount in the history (D5). A release can be undone, which reopens the booking. Staff record that the customer was told (called, texted, messaged or in person), shown on the card and the booking. Today shows ready, late and collected counts. Staff have `pickup.manage`. Migration `0012_pickup` must be applied with `npm run db:migrate`.
+
+**LCH-27 done December 18, 2026.** The Payments page lists every payment for a period (Today, Yesterday, Last 7 days, This month, or any dates), grouped by day with day subtotals, and filtered by method, kind (deposit or payment) and a search on booking number, customer or reference. Totals per method count every match and leave out voided payments, which stay listed and marked. Each payment links to its booking. The list shows the latest 300. Payments can also be taken on the pickup card. Staff have it through `payments.record`. No migration.
 
 ## Phase 6: Reports and launch
 

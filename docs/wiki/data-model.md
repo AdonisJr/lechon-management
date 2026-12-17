@@ -81,3 +81,35 @@ Rules in `src/server/services/slaughterhouse.js`; the steps are listed in `slaug
   - Undoing "delivered" sets `voided_at` instead of deleting the row.
   - A tag is unique per slaughterhouse while `tag_closed_at` is empty. It closes on retrieval or when the booking is cancelled, and then the number can be reused.
 - Steps go in order, one at a time: awaiting delivery → delivered → received → slaughtered → ready for retrieval → retrieved. Products that skip the slaughterhouse are in storage from the start, or move from awaiting delivery straight to in storage when the customer drops theirs off.
+
+## New system: preparation (PostgreSQL)
+
+Rules in `src/server/services/preparation.js`; the tabs and actions are `prepStages` and `prepActions` in `src/lib/animals.js`.
+
+- **preparation_records**: one per animal while `voided_at` is empty: who prepares it (`staff_id`), when it started and who recorded that, when it finished and who recorded that, and notes.
+  - Undoing a start (or a "mark prepared") sets `voided_at`; undoing a finish clears `finished_at`.
+- Statuses: retrieved or in storage → preparing → prepared. Only prepared animals will be offered for cooking slots (LCH-22).
+- Cook-by time is pickup minus the product's cooking minutes. An animal not yet prepared by then is late.
+
+## New system: cooking (PostgreSQL)
+
+Rules in `src/server/services/cooking.js`.
+
+- **cooking_slots**: name (unique, any case), size (`small` or `large`, a note only), `capacity` (animals in it at once, default 5), notes, active. Listed in natural order (Slot 2 before Slot 10). A slot with animals in it cannot be deactivated.
+- **cooking_runs**: one load of a slot. Loading while `started_at` is empty, cooking until `finished_at` is set, with who started and finished it and notes. At most one open run per slot. A run emptied before starting gets `voided_at`.
+- **cooking_run_items**: one animal's stay in a run, with its own `started_at` and `finished_at`/`finished_by`. Taking one out before cooking starts, or cancelling its booking, sets `removed_at`. Marking one animal done early sets its `finished_at`; the others keep cooking. Moving it to another slot sets `moved_at`, `moved_by` and `moved_to_run_id`, and adds an item in the target run that keeps the original `started_at`, so the cooking time carries over. An animal is in at most one slot at a time (partial unique index).
+- A run closes when its last animal leaves (done or moved): finished if it had started, voided if not.
+- Moves: a waiting animal goes to a free or loading slot; a cooking one to a free slot (which starts cooking at the move) or a slot already cooking. Never into a full slot, and never a cooking animal into a slot still loading.
+- Each done-early and move writes an entry in the animal's history ("Moved from Slot 2 to Slot 3 while cooking").
+- Statuses: prepared → scheduled (shown "In a slot") → cooking → cooked (shown "Preparing for pickup") → ready_for_pickup. Undo start goes back to "In a slot"; taking out goes back to prepared, or to cooked for an animal already cooked once. "Not ready yet" takes ready_for_pickup back to cooked.
+- **Cook again**: a cooked (or ready) animal that needs more time goes back in a slot as a new item with a fresh `started_at`. A free slot starts cooking it at once, a loading slot keeps it waiting for the start, a cooking slot takes it in now. Its earlier round stays recorded; total cooking time is the sum of its finished items (moved items are not counted, as the next item carries their start).
+- The slot row is locked while it changes, so two people cannot overfill it or start it twice.
+
+## New system: pickup (PostgreSQL)
+
+Rules in `src/server/services/pickup.js`.
+
+- Only `ready_for_pickup` animals are released; each becomes `collected`, with who collected it and any note in the history remark. The booking status follows its animals (`progress()` in `src/lib/bookings.js`): `partially_completed` once one is collected, `completed` when all active ones are.
+- Releasing with a balance owed needs a confirm (`force`) and notes the amount owed. Undoing a release puts the animal back to `ready_for_pickup` and recomputes the booking status.
+- **pickup_notices**: booking, method (`call`, `text`, `chat`, `in_person`), note, who and when. Records that staff told the customer the order is ready.
+- The queue holds open and partially completed bookings due today or earlier, or with any animal cooked or ready, plus animals collected today.

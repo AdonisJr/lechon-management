@@ -304,3 +304,95 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
 .ani{flex-wrap:wrap;max-width:100%}
 .ani .code,.ani .prod,.ani .mark{flex:none;white-space:nowrap}
 @media(max-width:700px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Preparation board: three tabs stay in one row on phones */
+@media(max-width:700px){.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.three a{justify-content:center;gap:6px;padding:0 6px}}
+.prepline{margin-top:6px}
+.prep .acts>details:not([open]){flex:0 0 auto}
+
+/* Cooking */
+.panel h2 .count,section>h2 .count{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 8px;margin-left:6px;border-radius:999px;background:var(--stone);font-size:13px;vertical-align:middle}
+.cookstats{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+.slotgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.slotgrid.one{max-width:520px}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);display:grid;gap:10px}
+.slot.cooking{border-color:var(--rose-line);background:linear-gradient(180deg,#fff6f2,#fff)}
+.slot.loading{border-color:#f3d48e;background:linear-gradient(180deg,#fffaf0,#fff)}
+.slothead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.slotname{font-size:17px}
+.elapsed{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.elapsed .big{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--e3,#b3261e)}
+.inslot{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.inslot li{display:grid;gap:6px;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.inslot .row1{display:flex;align-items:center;gap:10px}
+.inslot .who{flex:1;min-width:0}
+.inslot .itemacts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.inslot .itemacts:empty{display:none}
+.inslot .itemacts form,.inslot .itemacts .actions{margin:0}
+.inslot details.move>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--e2);padding:6px 4px}
+.inslot details.move[open]{flex-basis:100%}
+.inslot .moveform{display:grid;gap:6px;margin-top:4px}
+.inslot .moveform .actions{margin:0}
+.slot .leftlist{margin:0}
+.inslot .again{margin-left:6px;font-size:11px;padding:1px 8px;vertical-align:middle}
+.pickups li{background:var(--paper)}
+/* Pickup counter */
+.pickgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.pickcard{display:grid;gap:10px;align-content:start}
+.pickcard.late{border-color:var(--rose-line)}
+.pickhead{display:flex;justify-content:space-between;gap:12px}
+.pickhead .who{font-weight:700;font-size:16px}
+.pickhead .when{display:grid;justify-items:end;gap:4px;flex:none}
+.pickcard .money{margin:0;padding:8px 10px;border-radius:10px;background:var(--stone)}
+.pickcard .money.owed{background:var(--rose);color:var(--rose-ink)}
+.pickanimals{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pickanimals li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.pickanimals label.check,.pickanimals .row{display:flex;align-items:center;gap:8px;margin:0;min-width:0}
+.pickanimals .pill{flex:none;margin-left:auto}
+.pickanimals li{flex-wrap:wrap}
+.pickanimals .tag{flex:none;white-space:nowrap}
+.releaseform{display:grid;gap:6px}
+.releaseform .actions{margin:4px 0 0}
+.pickcard .notices{display:grid;gap:2px;border-top:1px dashed var(--line);padding-top:8px}
+.pickcard .notices p{margin:0}
+.pickcard details.pay{border:1px solid var(--rose-line);border-radius:10px;padding:6px 10px;background:var(--paper)}
+.pickcard details.pay>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--rose-ink)}
+.pickcard details.pay .moveform{display:grid;gap:6px;margin-top:6px}
+.pickcard details.move>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--e2);padding:4px 0}
+.pickcard .moveform{display:grid;gap:6px;margin-top:4px}
+.collected{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.collected li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+.collected form,.collected .actions{margin:0}
+@media (max-width:420px){.pickgrid{grid-template-columns:1fr}}
+.btn.small{min-height:34px;padding:0 12px;font-size:13px}
+.slot .acts:empty{display:none}
+.slot .acts form,.slot .acts .actions,.slot .minor form,.slot .minor .actions{margin:0}
+.slot .minor{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.slot .minor .more-link{margin-left:auto}
+details.earlier{margin:6px 0 8px;font-size:14px}
+details.earlier input{max-width:220px}
+.runs{list-style:none;margin:0;padding:0}
+.runs li{padding:12px 0;border-bottom:1px solid var(--line)}
+.runs li:last-child{border-bottom:0}
+.runhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14.5px}
+/* Payments (LCH-27) */
+.payfilter{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.payfilter label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--soft);margin:0;min-width:140px}
+.payfilter label.grow{flex:1;min-width:200px}
+.payfilter .btn{min-height:44px}
+.payday+.payday{margin-top:16px}
+.paydayhead{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.paylist{list-style:none;margin:0;padding:0}
+.paylist li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.paylist .time{flex:none;width:68px;color:var(--soft);font-variant-numeric:tabular-nums}
+.paylist .who{flex:1;min-width:0}
+.paylist .amt{flex:none;font-variant-numeric:tabular-nums}
+.paylist li.voided .amt{text-decoration:line-through;color:var(--faint)}
+.paylist .bad{color:var(--bad)}
+@media(max-width:600px){.payfilter label{min-width:0;flex:1 1 45%}.paylist .time{width:56px}}
+/* Version and What's new */
+.menu a.version{font-size:12px;color:var(--faint);min-height:0;padding:10px 12px;font-weight:500}
+.menu a.version:hover{color:var(--e2)}
+.menu a.version[aria-current]{background:none;box-shadow:none;color:var(--e2);font-weight:700}
+.release h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.release ul{margin:0;padding-left:20px;display:grid;gap:6px;list-style:disc}
+.release li{display:list-item}

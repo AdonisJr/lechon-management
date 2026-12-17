@@ -1,0 +1,50 @@
+# When master gets a new version (package.json), tag it and publish a GitHub release
+# with that version's notes from src/lib/changelog.js. A version already tagged is skipped,
+# so merges that do not raise the version do nothing. It never deploys or changes code.
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write # to create the tag and the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags too
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released. Nothing to do."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish the release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node scripts/release-notes.js "$VERSION" > notes.md
+          title=$(head -n 1 notes.md)
+          tail -n +3 notes.md > body.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "$title" --notes-file body.md

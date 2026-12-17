@@ -17,6 +17,7 @@ Next.js 16 App Router, React 19, plain JavaScript (no TypeScript). `package.json
 - `npm run db:generate`: write a migration after changing `src/server/db/schema.js`; never edit a generated one
 - `npm run db:migrate`: apply migrations and starting data to `DATABASE_URL`
 - `npm run db:admin -- "Name" email`: create an admin; prints a one-time password
+- `npm run db:reset`: delete test data (customers, bookings, payments and what follows them), keeping accounts and setup; asks to type `reset`. Never run it against Neon for the user
 - `npm run db:local`: local PostgreSQL for development, see `docs/wiki/development.md`
 
 `.env.local` holds `DATABASE_URL` (the live Neon database), `MONGODB_URI` and `JWT_SECRET`. Never print their values. Test against `npm run db:local` or `tests/`, never Neon: it holds real data.
@@ -42,5 +43,6 @@ Next.js 16 App Router, React 19, plain JavaScript (no TypeScript). `package.json
 ## More
 
 - Branches: work on `adonis`, then `/pr-to-develop` opens a pull request into `develop`; Adonis merges by hand. `master` is production.
+- Versions: `src/lib/changelog.js` lists releases, newest first, and its first entry is the app version (shown in the menu, with a What's new page). `package.json` must match; `/pr-to-develop` raises it on each pull request: a feature raises MINOR (1.0.0 → 1.1.0), a fix raises PATCH (1.0.0 → 1.0.1). On a push to `master`, `.github/workflows/release.yml` tags a new version and publishes a GitHub release with its notes. Never tag by hand.
 - Build plan and decisions: [docs/plan/tickets.md](docs/plan/tickets.md). Mark tickets done there.
 - Wiki: [docs/wiki/README.md](docs/wiki/README.md). Known issues in the old system: [known-issues.md](docs/wiki/known-issues.md).

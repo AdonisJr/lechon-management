@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { responsibility, statusLabels, trail } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
-import { formatDateTime, formatDay } from '@/lib/manila';
+import { formatDateTime, formatDay, formatDuration } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { can } from '@/lib/permissions';
 import { getDb } from '@/server/db/client';
@@ -64,6 +64,21 @@ export default async function Booking({ params }) {
                       {a.trip.deliveredByName && <> · brought by {a.trip.deliveredByName}</>}
                     </p>
                   )}
+                  {a.prep && (
+                    <p className="muted small prepline">
+                      Prepared by <b className="ink">{a.prep.staffName}</b> · started {formatDateTime(a.prep.startedAt)}
+                      {a.prep.finishedAt && <> · finished {formatDateTime(a.prep.finishedAt)}</>}
+                      {a.prep.notes && <><br />{a.prep.notes}</>}
+                    </p>
+                  )}
+                  {a.cooking.map(({ item, run, slotName, movedTo }) => (
+                    <p key={item.id} className="muted small prepline">
+                      {item.movedAt && <><b className="ink">{slotName}</b>{item.startedAt ? ` · cooking from ${formatDateTime(item.startedAt)}` : ' · waiting'}, moved to {movedTo} {formatDateTime(item.movedAt)}</>}
+                      {!item.movedAt && !item.finishedAt && !item.startedAt && <>In <b className="ink">{slotName}</b>, waiting to start cooking</>}
+                      {!item.movedAt && !item.finishedAt && item.startedAt && <>Cooking in <b className="ink">{slotName}</b> since {formatDateTime(item.startedAt)}</>}
+                      {item.finishedAt && <>Cooked in <b className="ink">{slotName}</b> · {formatDateTime(item.startedAt)} to {formatDateTime(item.finishedAt)} ({formatDuration(item.finishedAt - item.startedAt)})</>}
+                    </p>
+                  ))}
                   {a.history.length > 1 && (
                     <details className="more">
                       <summary>History</summary>
@@ -116,7 +131,17 @@ export default async function Booking({ params }) {
         </div>
 
         <aside style={{ display: 'grid', gap: 24 }}>
-          <section className="card">
+          {b.notices.length > 0 && (
+            <section className="card">
+              <h2>Customer told</h2>
+              {b.notices.map((n) => (
+                <p key={n.id} className="small" style={{ margin: '4px 0' }}>
+                  {n.label} · {formatDateTime(n.createdAt)} · {n.by}{n.notes ? <span className="muted"> · {n.notes}</span> : null}
+                </p>
+              ))}
+            </section>
+          )}
+          <section className="card" id="payments">
             <h2>Balance</h2>
             <div className="big">{formatPesos(Math.max(balance, 0))}</div>
             <p className="muted" style={{ marginTop: 0 }}>{balance < 0 ? `${formatPesos(-balance)} to refund` : `still owed of ${formatPesos(total)}`}</p>

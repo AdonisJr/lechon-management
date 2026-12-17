@@ -1,15 +1,15 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import { atSlaughterhouse, nextStep, slaughterSteps, stages, statusLabels } from '../../lib/animals.js';
-import { manilaDay, manilaMoment } from '../../lib/manila.js';
+import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
 import {
   animalStatusHistory, animals, bookingItems, bookings, customers, products, slaughterhouseRecords, slaughterhouses,
 } from '../db/schema.js';
 import { UserError, uniqueOr } from '../errors.js';
+import { setStatus } from './animals.js';
 import { audit } from './audit.js';
 import { phoneKey } from './customers.js';
 import { getSettings } from './settings.js';
 
-const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const startOf = (day) => manilaMoment(day, '00:00');
 const lower = (status) => statusLabels[status].toLowerCase();
 
@@ -139,10 +139,6 @@ export async function slaughterCounts(db) {
 
 // ---- Steps ----
 
-async function setStatus(tx, actor, animal, toStatus, remarks) {
-  await tx.update(animals).set({ status: toStatus }).where(eq(animals.id, animal.id));
-  await tx.insert(animalStatusHistory).values({ animalId: animal.id, fromStatus: animal.status, toStatus, userId: actor.id, remarks: remarks || null });
-}
 
 const tripOf = async (tx, animalId) => (await tx.select().from(slaughterhouseRecords)
   .where(and(eq(slaughterhouseRecords.animalId, animalId), isNull(slaughterhouseRecords.voidedAt))).for('update'))[0];
@@ -252,7 +248,10 @@ export async function undoStep(db, actor, animalId) {
     const backward = (e) => slaughterSteps.some((s) => s.from === e.toStatus && s.to === e.fromStatus && s.route === r.animal.route);
     let pending = 0;
     let step = null;
+    // Preparation steps and their undos sit between them once preparation was started and taken back.
+    const prep = (e) => ['preparing', 'prepared'].includes(e.toStatus) || ['preparing', 'prepared'].includes(e.fromStatus);
     for (const e of entries) {
+      if (prep(e)) continue;
       if (backward(e)) pending += 1;
       else if (forward(e) && pending) pending -= 1;
       else { step = forward(e) ?? null; break; }

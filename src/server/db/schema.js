@@ -240,3 +240,92 @@ export const slaughterhouseRecords = pgTable('slaughterhouse_records', {
     .where(sql`${t.tagNumber} is not null and ${t.tagClosedAt} is null and ${t.voidedAt} is null`),
   index('slaughter_records_house_idx').on(t.slaughterhouseId),
 ]);
+
+// One per animal while not voided. Start and finish save the time and who; undo voids or reopens it (LCH-19).
+export const preparationRecords = pgTable('preparation_records', {
+  id: id(),
+  animalId: integer().notNull().references(() => animals.id),
+  staffId: integer().notNull().references(() => users.id), // who prepares it
+  startedAt: time().notNull(),
+  startedBy: integer().notNull().references(() => users.id), // who recorded the start
+  finishedAt: time(),
+  finishedBy: integer().references(() => users.id),
+  notes: text(),
+  voidedAt: time(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('preparation_records_one_open').on(t.animalId).where(sql`${t.voidedAt} is null`),
+  index('preparation_records_staff_idx').on(t.staffId),
+]);
+
+export const slotSizeEnum = pgEnum('slot_size', ['small', 'large']);
+
+// Roasting slots (pits, spits, roasters). The size is a note for staff, not a rule (LCH-20).
+export const cookingSlots = pgTable('cooking_slots', {
+  id: id(),
+  name: text().notNull(),
+  size: slotSizeEnum().notNull().default('large'),
+  capacity: integer().notNull().default(5), // units cooking at the same moment
+  notes: text(),
+  active: boolean().notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('cooking_slots_name_key').on(sql`lower(${t.name})`),
+  check('cooking_slots_capacity', sql`${t.capacity} between 1 and 50`),
+]);
+
+// One load of a slot: animals are put in, cooking starts, then it finishes and the slot is free again (LCH-25).
+// Loading while started_at is empty, cooking until finished_at is set. Emptied before starting: voided_at.
+export const cookingRuns = pgTable('cooking_runs', {
+  id: id(),
+  slotId: integer().notNull().references(() => cookingSlots.id),
+  createdBy: integer().notNull().references(() => users.id),
+  startedAt: time(),
+  startedBy: integer().references(() => users.id),
+  finishedAt: time(),
+  finishedBy: integer().references(() => users.id),
+  notes: text(),
+  voidedAt: time(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('cooking_runs_one_open_per_slot').on(t.slotId).where(sql`${t.finishedAt} is null and ${t.voidedAt} is null`),
+  index('cooking_runs_slot_started_idx').on(t.slotId, t.startedAt),
+  check('cooking_runs_order', sql`${t.finishedAt} is null or (${t.startedAt} is not null and ${t.finishedAt} >= ${t.startedAt})`),
+]);
+
+// The animals in a run, each with its own times. An animal leaves a run one of three ways: taken out before
+// cooking or its booking cancelled (removed_at), done early or with the rest (finished_at), or moved to another
+// slot (moved_at, moved_to_run_id). started_at is when the animal itself began cooking, kept when it is moved.
+export const cookingRunItems = pgTable('cooking_run_items', {
+  id: id(),
+  runId: integer().notNull().references(() => cookingRuns.id),
+  animalId: integer().notNull().references(() => animals.id),
+  addedBy: integer().notNull().references(() => users.id),
+  startedAt: time(),
+  finishedAt: time(),
+  finishedBy: integer().references(() => users.id),
+  movedAt: time(),
+  movedToRunId: integer().references(() => cookingRuns.id),
+  movedBy: integer().references(() => users.id),
+  removedAt: time(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('cooking_run_items_one_active').on(t.animalId)
+    .where(sql`${t.removedAt} is null and ${t.movedAt} is null and ${t.finishedAt} is null`),
+  index('cooking_run_items_run_idx').on(t.runId),
+  index('cooking_run_items_animal_idx').on(t.animalId),
+]);
+
+// Pickup (LCH-26): staff record that they told the customer the order is ready. SMS is a later feature.
+export const noticeMethodEnum = pgEnum('notice_method', ['call', 'text', 'chat', 'in_person']);
+export const pickupNotices = pgTable('pickup_notices', {
+  id: id(),
+  bookingId: integer().notNull().references(() => bookings.id),
+  method: noticeMethodEnum().notNull(),
+  notes: text(),
+  userId: integer().notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index('pickup_notices_booking_idx').on(t.bookingId)]);
