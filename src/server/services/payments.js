@@ -1,6 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { and, count, desc, eq, gte, ilike, isNull, lt, or, sum } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { summarize } from '../../lib/bookings.js';
-import { animals, bookingItems, bookings, paymentMethods, payments } from '../db/schema.js';
+import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
+import { animals, bookingItems, bookings, customers, paymentMethods, payments, users } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { audit } from './audit.js';
 
@@ -33,3 +35,62 @@ export async function addPayment(tx, actor, bookingId, { amountCentavos, methodI
 
 export const recordPayment = (db, actor, bookingId, input) =>
   db.transaction((tx) => addPayment(tx, actor, bookingId, input));
+
+const LIST_LIMIT = 300;
+
+/**
+ * Payments received between two Manila days (both included), newest first, with totals.
+ * Filters: methodId, kind (deposit or payment) and q (booking number, customer name or reference).
+ * Voided payments are listed, marked, but never counted in the totals.
+ */
+export async function listPayments(db, { from, to, methodId, kind, q } = {}) {
+  const receiver = alias(users, 'receiver');
+  const voider = alias(users, 'voider');
+  const where = [gte(payments.paidAt, manilaMoment(from, '00:00')), lt(payments.paidAt, manilaMoment(addDays(to, 1), '00:00'))];
+  if (methodId) where.push(eq(payments.methodId, methodId));
+  if (kind === 'deposit' || kind === 'payment') where.push(eq(payments.kind, kind));
+  const text = (q ?? '').trim();
+  if (text) {
+    const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+    where.push(or(ilike(bookings.number, like), ilike(customers.name, like), ilike(payments.reference, like)));
+  }
+  const [rows, byMethod] = await Promise.all([
+    db.select({
+      payment: payments, method: paymentMethods.name, bookingId: bookings.id, number: bookings.number,
+      customerName: customers.name, receivedByName: receiver.name, voidedByName: voider.name,
+    }).from(payments)
+      .innerJoin(bookings, eq(bookings.id, payments.bookingId))
+      .innerJoin(customers, eq(customers.id, bookings.customerId))
+      .innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId))
+      .innerJoin(receiver, eq(receiver.id, payments.receivedBy))
+      .leftJoin(voider, eq(voider.id, payments.voidedBy))
+      .where(and(...where))
+      .orderBy(desc(payments.paidAt), desc(payments.id))
+      .limit(LIST_LIMIT + 1),
+    db.select({ methodId: payments.methodId, name: paymentMethods.name, centavos: sum(payments.amountCentavos).mapWith(Number), n: count() })
+      .from(payments)
+      .innerJoin(bookings, eq(bookings.id, payments.bookingId))
+      .innerJoin(customers, eq(customers.id, bookings.customerId))
+      .innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId))
+      .where(and(...where, isNull(payments.voidedAt)))
+      .groupBy(payments.methodId, paymentMethods.name)
+      .orderBy(desc(sum(payments.amountCentavos))),
+  ]);
+  const list = rows.slice(0, LIST_LIMIT).map((r) => ({ ...r.payment, method: r.method, bookingId: r.bookingId, number: r.number,
+    customerName: r.customerName, receivedByName: r.receivedByName, voidedByName: r.voidedByName, day: manilaDay(r.payment.paidAt) }));
+  // Day subtotals for the shown rows (the totals above count every match, even past the list limit).
+  const days = [];
+  for (const p of list) {
+    let d = days.at(-1);
+    if (!d || d.day !== p.day) days.push(d = { day: p.day, centavos: 0, count: 0, payments: [] });
+    d.payments.push(p);
+    if (!p.voidedAt) { d.centavos += p.amountCentavos; d.count += 1; }
+  }
+  return {
+    days,
+    more: rows.length > LIST_LIMIT,
+    total: byMethod.reduce((s, m) => s + m.centavos, 0),
+    count: byMethod.reduce((s, m) => s + m.n, 0),
+    byMethod,
+  };
+}

@@ -10,7 +10,8 @@
     "db:local": "node scripts/local-db.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.js",
-    "db:admin": "node --env-file-if-exists=.env.local scripts/create-admin.js"
+    "db:admin": "node --env-file-if-exists=.env.local scripts/create-admin.js",
+    "db:reset": "node --env-file-if-exists=.env.local scripts/reset-data.js"
   },
   "dependencies": {
     "axios": "^1.22.0",

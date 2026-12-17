@@ -30,6 +30,14 @@ To work without touching Neon:
    ```
    Values set in the terminal win over `.env.local`.
 
+## Clearing test data
+
+`npm run db:reset` deletes customers, bookings, animals and their history, payments, slaughterhouse, preparation and cooking records, pickup notices and the activity log from the database in `DATABASE_URL`. User accounts, products, packages, payment methods, settings, slaughterhouses and cooking slots stay. Booking numbers and animal codes start again from 0001.
+
+`npm run db:reset -- --setup` also puts products, packages, payment methods, settings, slaughterhouses and cooking slots back to the starting ones.
+
+It lists what it will delete and asks you to type `reset`; anything else stops it. It cannot be undone, and Neon keeps only 6 hours of history. Without terminal overrides it uses `.env.local`, which is Neon.
+
 ## Checks
 
 - `npm test` runs the business rules against an in-memory PostgreSQL, including every rule in the build plan's "done when" column for finished tickets.

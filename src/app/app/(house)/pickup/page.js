@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { statusLabels } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
-import { formatPesos } from '@/lib/money';
+import { formatPesos, pesosInput } from '@/lib/money';
+import { can } from '@/lib/permissions';
 import { getDb } from '@/server/db/client';
 import { pickupQueue } from '@/server/services/pickup';
+import { listPaymentMethods } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
 import { undoReleaseAction } from '../../actions';
 import Form from '../../Form';
@@ -14,14 +16,17 @@ export const metadata = { title: 'Pickup' };
 const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
 
 export default async function Pickup() {
-  await requirePage('pickup.manage');
-  const { today, ready, waiting, collected } = await pickupQueue(getDb());
+  const user = await requirePage('pickup.manage');
+  const db = getDb();
+  const [{ today, ready, waiting, collected }, allMethods] = await Promise.all([pickupQueue(db), listPaymentMethods(db)]);
+  const canPay = can(user, 'payments.record');
+  const methods = allMethods.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
   const when = (moment) => `${manilaDay(moment) === today ? '' : `${shortDay(manilaDay(moment))}, `}${formatTime(moment)}`;
   // Plain values for the client cards.
   const card = (b) => ({
     id: b.id, number: b.number, customerName: b.customerName, customerPhone: b.customerPhone,
     pickup: when(b.pickupAt), late: b.late, dueToday: b.dueToday,
-    balance: b.summary.balance, owed: formatPesos(b.summary.balance), paid: formatPesos(b.summary.paid), total: formatPesos(b.summary.total), payment: b.summary.payment,
+    balance: b.summary.balance, owed: formatPesos(b.summary.balance), owedInput: pesosInput(Math.max(b.summary.balance, 0)), readyCount: b.readyCount, paid: formatPesos(b.summary.paid), total: formatPesos(b.summary.total), payment: b.summary.payment,
     animals: b.animals.map((a) => ({
       id: a.id, code: a.code, status: a.status, label: statusLabels[a.status],
       what: [`${a.productName}${a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}`, a.size, a.kilos ? `${a.kilos} kg` : null].filter(Boolean).join(' · '),
@@ -46,14 +51,14 @@ export default async function Pickup() {
       <div className="body">
         <section aria-labelledby="ready-h">
           <h2 id="ready-h">Ready to release <span className="count">{ready.length}</span></h2>
-          {owed > 0 && <p className="muted small">{owed === 1 ? 'One booking still owes' : `${owed} bookings still owe`} money. You can release anyway; you will be asked to confirm.</p>}
-          {ready.length ? <div className="pickgrid">{ready.map((b) => <ReleaseCard key={b.id} book={card(b)} />)}</div>
+          {owed > 0 && <p className="muted small">{owed === 1 ? 'One booking still owes' : `${owed} bookings still owe`} money. Take the payment on the card, or release anyway; you will be asked to confirm.</p>}
+          {ready.length ? <div className="pickgrid">{ready.map((b) => <ReleaseCard key={b.id} book={card(b)} methods={methods} canPay={canPay} />)}</div>
             : <p className="say">Nothing is ready for pickup. Animals show up here once they are marked ready on the <Link href="/app/cooking">Cooking</Link> page.</p>}
         </section>
 
         <section aria-labelledby="waiting-h">
           <h2 id="waiting-h">Due today or late, not ready yet <span className="count">{waiting.length}</span></h2>
-          {waiting.length ? <div className="pickgrid">{waiting.map((b) => <ReleaseCard key={b.id} book={card(b)} />)}</div>
+          {waiting.length ? <div className="pickgrid">{waiting.map((b) => <ReleaseCard key={b.id} book={card(b)} methods={methods} canPay={canPay} />)}</div>
             : <p className="muted">No other pickups due today.</p>}
         </section>
 
