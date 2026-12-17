@@ -8,11 +8,11 @@ import {
 } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { setStatus } from './animals.js';
+import { leaveSlots, runsFor } from './cooking.js';
 import { audit } from './audit.js';
 import { phoneKey, saveCustomer } from './customers.js';
 import { addPayment } from './payments.js';
 import { prepRecordsFor } from './preparation.js';
-import { schedulesFor, voidSchedules } from './schedule.js';
 import { closeTags } from './slaughterhouse.js';
 
 const PAGE_SIZE = 30;
@@ -117,7 +117,7 @@ export async function getBooking(db, id) {
       .innerJoin(slaughterhouses, eq(slaughterhouses.id, slaughterhouseRecords.slaughterhouseId))
       .where(and(inArray(slaughterhouseRecords.animalId, herdIds), isNull(slaughterhouseRecords.voidedAt)))
     : [];
-  const [preps, slots] = await Promise.all([prepRecordsFor(db, herdIds), schedulesFor(db, herdIds)]);
+  const [preps, runs] = await Promise.all([prepRecordsFor(db, herdIds), runsFor(db, herdIds)]);
   const history = herdIds.length
     ? await db.select({ entry: animalStatusHistory, by: users.name }).from(animalStatusHistory)
       .leftJoin(users, eq(users.id, animalStatusHistory.userId))
@@ -137,12 +137,12 @@ export async function getBooking(db, id) {
       const { item, productName } = items.find((i) => i.item.id === a.bookingItemId);
       const trip = trips.find((t) => t.trip.animalId === a.id);
       const prep = preps.find((p) => p.record.animalId === a.id);
-      const slot = slots.find((s) => s.schedule.animalId === a.id);
+      const cook = runs.find((r) => r.animalId === a.id);
       return {
         ...a, productName, service: item.service, quantity: item.quantity,
         trip: trip ? { ...trip.trip, slaughterhouse: trip.house } : null,
         prep: prep ? { ...prep.record, staffName: prep.staffName, finishedByName: prep.finishedByName } : null,
-        schedule: slot ? { ...slot.schedule, slotName: slot.slotName } : null,
+        cooking: cook ? { ...cook.run, slotName: cook.slotName } : null,
         history: history.filter((h) => h.entry.animalId === a.id).map((h) => ({ ...h.entry, by: h.by })),
       };
     }),
@@ -289,14 +289,16 @@ export async function cancelBooking(db, actor, id, reason, { force = false } = {
       throw new UserError('Some animals were already collected, so the booking cannot be cancelled. Remove the others one by one.');
     }
     const started = herd.filter((h) => [...atSlaughterhouse, 'retrieved'].includes(h.animal.status));
-    if (started.length && !force) {
-      throw new UserError(
-        `${started.map((h) => h.animal.code).join(', ')} ${started.length === 1 ? 'is' : 'are'} already at the slaughterhouse or retrieved. Cancelling closes ${started.length === 1 ? 'its tag' : 'their tags'}.`,
-        { confirm: 'Cancel anyway' },
-      );
+    const inSlot = herd.filter((h) => ['scheduled', 'cooking'].includes(h.animal.status));
+    if ((started.length || inSlot.length) && !force) {
+      const codes = (list) => `${list.map((h) => h.animal.code).join(', ')} ${list.length === 1 ? 'is' : 'are'}`;
+      throw new UserError([
+        started.length ? `${codes(started)} already at the slaughterhouse or retrieved. Cancelling closes ${started.length === 1 ? 'its tag' : 'their tags'}.` : null,
+        inSlot.length ? `${codes(inSlot)} in a cooking slot. Cancelling takes ${inSlot.length === 1 ? 'it' : 'them'} out.` : null,
+      ].filter(Boolean).join(' '), { confirm: 'Cancel anyway' });
     }
     await closeTags(tx, herd.map((h) => h.animal.id));
-    await voidSchedules(tx, herd.map((h) => h.animal.id));
+    await leaveSlots(tx, herd.map((h) => h.animal.id));
     for (const { animal } of herd.filter((h) => h.animal.status !== 'cancelled')) {
       await setStatus(tx, actor, animal, 'cancelled', `Booking cancelled: ${reason}`);
     }

@@ -276,21 +276,35 @@ export const cookingSlots = pgTable('cooking_slots', {
   check('cooking_slots_capacity', sql`${t.capacity} between 1 and 50`),
 ]);
 
-// When an animal cooks, and where. One per animal while not voided; removing it sets voided_at (LCH-22).
-export const cookingSchedules = pgTable('cooking_schedules', {
+// One load of a slot: animals are put in, cooking starts, then it finishes and the slot is free again (LCH-25).
+// Loading while started_at is empty, cooking until finished_at is set. Emptied before starting: voided_at.
+export const cookingRuns = pgTable('cooking_runs', {
   id: id(),
-  animalId: integer().notNull().references(() => animals.id),
   slotId: integer().notNull().references(() => cookingSlots.id),
-  startAt: time().notNull(),
-  endAt: time().notNull(),
-  units: integer().notNull().default(1), // space it takes in the slot; every animal is 1 for now
   createdBy: integer().notNull().references(() => users.id),
+  startedAt: time(),
+  startedBy: integer().references(() => users.id),
+  finishedAt: time(),
+  finishedBy: integer().references(() => users.id),
+  notes: text(),
   voidedAt: time(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
-  uniqueIndex('cooking_schedules_one_open').on(t.animalId).where(sql`${t.voidedAt} is null`),
-  index('cooking_schedules_slot_time_idx').on(t.slotId, t.startAt),
-  check('cooking_schedules_order', sql`${t.endAt} > ${t.startAt}`),
-  check('cooking_schedules_units', sql`${t.units} > 0`),
+  uniqueIndex('cooking_runs_one_open_per_slot').on(t.slotId).where(sql`${t.finishedAt} is null and ${t.voidedAt} is null`),
+  index('cooking_runs_slot_started_idx').on(t.slotId, t.startedAt),
+  check('cooking_runs_order', sql`${t.finishedAt} is null or (${t.startedAt} is not null and ${t.finishedAt} >= ${t.startedAt})`),
+]);
+
+// The animals in a run. Taking one out before cooking starts sets removed_at.
+export const cookingRunItems = pgTable('cooking_run_items', {
+  id: id(),
+  runId: integer().notNull().references(() => cookingRuns.id),
+  animalId: integer().notNull().references(() => animals.id),
+  addedBy: integer().notNull().references(() => users.id),
+  removedAt: time(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex('cooking_run_items_one_per_animal').on(t.animalId).where(sql`${t.removedAt} is null`),
+  index('cooking_run_items_run_idx').on(t.runId),
 ]);

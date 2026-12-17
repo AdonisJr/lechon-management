@@ -1,0 +1,1 @@
+DROP TABLE "cooking_schedules" CASCADE;

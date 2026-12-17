@@ -309,57 +309,30 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
 .prepline{margin-top:6px}
 .prep .acts>details:not([open]){flex:0 0 auto}
 
-/* Cooking schedule */
-.daynav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.daynav .btn{min-height:40px;padding:0 14px}
-.daypick{display:flex;gap:6px;margin:0}
-.daypick input{width:auto;min-height:40px}
-.panel h2 .count,.tl-slothead .count{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 8px;margin-left:6px;border-radius:999px;background:var(--stone);font-size:13px;vertical-align:middle}
-.slotpick{border:0;padding:0;margin:12px 0 0;min-width:0}
-.slotpick legend{font-weight:700;font-size:14px;margin-bottom:6px;padding:0}
-.slotpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px}
-.slotpick legend,.slotpick>p{grid-column:1/-1}
-.slotopt{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:#fff;cursor:pointer;margin:0!important;font-weight:400!important}
-.slotopt input{width:auto;min-height:0;margin:0}
-.slotopt .pill{margin-left:auto}
-.slotopt:has(input:checked){border-color:var(--e2);box-shadow:0 0 0 3px rgba(234,88,12,.15)}
-.slotopt.full{opacity:.55;cursor:not-allowed;background:var(--stone)}
-.timeline{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
-.tl-scroll{overflow-x:auto;scrollbar-width:thin}
-.tl-grid{display:grid;grid-template-columns:150px calc(24 * var(--hour));min-width:max-content}
-.tl-corner,.tl-name{position:sticky;left:0;z-index:2;background:#fffcf7;border-right:1px solid var(--line)}
-.tl-corner{border-bottom:1px solid var(--line)}
-.tl-hours{display:grid;grid-template-columns:repeat(24,var(--hour));border-bottom:1px solid var(--line);background:#fffcf7}
-.tl-hours span{font-size:11.5px;font-weight:700;color:var(--soft);padding:8px 0 6px 6px;border-left:1px solid var(--line)}
-.tl-name{display:flex;flex-direction:column;justify-content:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
-.tl-row{position:relative;height:calc(var(--lanes) * 38px + 10px);border-bottom:1px solid var(--line);
-  background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:var(--hour) 100%}
-.tl-now{position:absolute;top:0;bottom:0;width:2px;background:#dc2626;z-index:1}
-.tl-block{position:absolute;top:calc(var(--lane) * 38px + 5px);height:34px;min-width:28px;display:flex;align-items:center;gap:6px;padding:0 8px;
-  border-radius:9px;border:1px solid;font:inherit;font-size:12.5px;text-align:left;white-space:nowrap;overflow:hidden;cursor:pointer;box-sizing:border-box}
-.tl-block span{overflow:hidden;text-overflow:ellipsis}
-.tl-block em{font-style:normal;font-size:11px;font-weight:700;opacity:.8}
-.tl-block.sched,.tl-item.sched{background:#fff4dc;border-color:#f3c870;color:#7a4b00}
-.tl-block.fire,.tl-item.fire{background:#fde3dc;border-color:#f2a08b;color:#9a2512}
-.tl-block.done,.tl-item.done{background:#e1f5ea;border-color:#9fd8b8;color:#1d6b43}
-.tl-pop{border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);max-width:min(92vw,360px);background:#fff;color:var(--ink)}
-.tl-pop::backdrop{background:rgba(23,20,15,.15)}
-.tl-pop p{margin:6px 0}
-.tl-list{display:none}
-.tl-slot{padding:10px 0;border-bottom:1px solid var(--line)}
-.tl-slot:last-child{border-bottom:0}
-.tl-slothead{margin:0 0 6px}
-.tl-item{display:grid;grid-template-columns:1fr;gap:6px;padding:10px 12px;border:1px solid;border-radius:12px;margin-top:6px;font-size:14px}
-.tl-item .tl-time{font-weight:700}
-.tl-item form,.tl-item .actions{margin:0}
-@media(max-width:767px){.timeline{display:none}.tl-list{display:block}}
-.tl-block b,.tl-block em{flex:none}
-.tl-block span{min-width:0}
-.tl-pop{margin:auto}
-.tl-tip{display:flex;align-items:center;gap:6px;margin-top:10px}
-@media(max-width:767px){
-  .tl-tip{display:none}
-  .daynav{width:100%;flex-wrap:nowrap}
-  .daypick{flex:1;min-width:0}
-  .daypick input{flex:1;min-width:0;width:100%}
-}
+/* Cooking */
+.panel h2 .count,section>h2 .count{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 8px;margin-left:6px;border-radius:999px;background:var(--stone);font-size:13px;vertical-align:middle}
+.cookstats{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+.slotgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.slotgrid.one{max-width:520px}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);display:grid;gap:10px}
+.slot.cooking{border-color:var(--rose-line);background:linear-gradient(180deg,#fff6f2,#fff)}
+.slot.loading{border-color:#f3d48e;background:linear-gradient(180deg,#fffaf0,#fff)}
+.slothead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.slotname{font-size:17px}
+.elapsed{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.elapsed .big{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--e3,#b3261e)}
+.inslot{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.inslot li{display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.inslot li>span:nth-child(2){flex:1;min-width:0}
+.inslot .out,.inslot .out .actions{margin:0}
+.btn.small{min-height:34px;padding:0 12px;font-size:13px}
+.slot .acts:empty{display:none}
+.slot .acts form,.slot .acts .actions,.slot .minor form,.slot .minor .actions{margin:0}
+.slot .minor{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.slot .minor .more-link{margin-left:auto}
+details.earlier{margin:6px 0 8px;font-size:14px}
+details.earlier input{max-width:220px}
+.runs{list-style:none;margin:0;padding:0}
+.runs li{padding:12px 0;border-bottom:1px solid var(--line)}
+.runs li:last-child{border-bottom:0}
+.runhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14.5px}

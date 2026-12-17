@@ -3,7 +3,7 @@ import { formatPesos } from '@/lib/money';
 import { getDb } from '@/server/db/client';
 import { listProducts } from '@/server/services/catalog';
 import { getSettings, listPaymentMethods } from '@/server/services/settings';
-import { listSlots } from '@/server/services/schedule';
+import { listSlots } from '@/server/services/cooking';
 import { listSlaughterhouses } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
 import {

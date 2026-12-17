@@ -91,11 +91,12 @@ Rules in `src/server/services/preparation.js`; the tabs and actions are `prepSta
 - Statuses: retrieved or in storage → preparing → prepared. Only prepared animals will be offered for cooking slots (LCH-22).
 - Cook-by time is pickup minus the product's cooking minutes. An animal not yet prepared by then is late.
 
-## New system: cooking schedule (PostgreSQL)
+## New system: cooking (PostgreSQL)
 
-Rules in `src/server/services/schedule.js`.
+Rules in `src/server/services/cooking.js`.
 
-- **cooking_slots**: name (unique, any case), size (`small` or `large`, a note only), `capacity` (units cooking at the same moment, default 5), notes, active. Listed in natural order (Slot 2 before Slot 10).
-- **cooking_schedules**: one per animal while `voided_at` is empty: slot, start, end, units (1 for now), who scheduled it. Taking it off the schedule or cancelling the booking sets `voided_at`.
-- The capacity check (`peakUse`) finds the busiest moment in the new period: the period's start or the start of an overlapping schedule. The slot row is locked while saving.
-- Statuses: prepared → scheduled. Taking it off goes back to prepared. Cooking, cooked and ready come with LCH-25.
+- **cooking_slots**: name (unique, any case), size (`small` or `large`, a note only), `capacity` (animals in it at once, default 5), notes, active. Listed in natural order (Slot 2 before Slot 10). A slot with animals in it cannot be deactivated.
+- **cooking_runs**: one load of a slot. Loading while `started_at` is empty, cooking until `finished_at` is set, with who started and finished it and notes. At most one open run per slot. A run emptied before starting gets `voided_at`.
+- **cooking_run_items**: the animals in a run. Taking one out before cooking starts, or cancelling its booking, sets `removed_at`.
+- Statuses: prepared → scheduled (shown "In a slot") → cooking → cooked. Undo start goes back to "In a slot"; taking out goes back to prepared.
+- The slot row is locked while it changes, so two people cannot overfill it or start it twice.

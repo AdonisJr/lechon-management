@@ -29,11 +29,6 @@ const pickup = {
   pickupTime: z.string().refine(isTime, 'Pick the pickup time.'),
   notes: optional('Notes', 1000),
 };
-const window = {
-  day: z.string().refine(isDay, 'Pick the start date.'),
-  time: z.string().refine(isTime, 'Pick the start time.'),
-  minutes: z.coerce.number().int('Cooking time must be whole minutes.').min(15, 'Cooking time must be at least 15 minutes.').max(1440, 'Cooking time can be at most 24 hours.'),
-};
 const item = z.object({
   productId: id,
   service: z.enum(['ORDER', 'LABOR'], { message: 'Pick ORDER or LABOR for each item.' }),
@@ -104,13 +99,16 @@ const schemas = {
     capacity: z.coerce.number().int('Capacity must be a whole number.').min(1, 'Capacity must be at least 1.').max(50, 'Capacity can be at most 50.'),
     notes: optional('Notes', 200),
   }),
-  schedule: z.object({
-    animalId: id,
+  load: z.object({
     slotId: z.preprocess(blank, z.coerce.number({ message: 'Pick a slot.' }).int().positive('Pick a slot.')),
-    ...window,
-    force: z.preprocess((v) => v === '1', z.boolean()), // the "do it anyway" button
+    animalIds: json(z.array(id).min(1, 'Pick at least one animal.').max(50, 'Pick fewer animals.')),
   }),
-  slotCheck: z.object({ ...window, animalId: optionalId }),
+  cookTime: z.object({
+    slotId: id,
+    // Left empty: now. Otherwise a time earlier today, for when someone forgot to tap.
+    time: z.preprocess(blank, z.union([z.literal(''), z.string().refine(isTime, 'Enter the time as HH:MM.')])).transform((v) => v || null),
+    notes: optional('Note', 300),
+  }),
   paymentMethod: z.object({ name: text('Name', 40) }),
   newUser: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), password }),
   user: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), active: box }),

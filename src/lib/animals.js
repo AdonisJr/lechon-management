@@ -10,7 +10,7 @@ export const statusLabels = {
   in_storage: 'In storage',
   preparing: 'Preparing',
   prepared: 'Prepared',
-  scheduled: 'Scheduled',
+  scheduled: 'In a slot',
   cooking: 'Cooking',
   cooked: 'Cooked',
   ready_for_pickup: 'Ready for pickup',

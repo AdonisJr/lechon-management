@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { responsibility, statusLabels, trail } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
-import { formatDateTime, formatDay } from '@/lib/manila';
+import { formatDateTime, formatDay, formatDuration } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { can } from '@/lib/permissions';
 import { getDb } from '@/server/db/client';
@@ -71,9 +71,11 @@ export default async function Booking({ params }) {
                       {a.prep.notes && <><br />{a.prep.notes}</>}
                     </p>
                   )}
-                  {a.schedule && (
+                  {a.cooking && (
                     <p className="muted small prepline">
-                      Cooking in <b className="ink">{a.schedule.slotName}</b> · {formatDateTime(a.schedule.startAt)} to {formatDateTime(a.schedule.endAt)}
+                      {!a.cooking.startedAt && <>In <b className="ink">{a.cooking.slotName}</b>, waiting to start cooking</>}
+                      {a.cooking.startedAt && !a.cooking.finishedAt && <>Cooking in <b className="ink">{a.cooking.slotName}</b> since {formatDateTime(a.cooking.startedAt)}</>}
+                      {a.cooking.finishedAt && <>Cooked in <b className="ink">{a.cooking.slotName}</b> · {formatDateTime(a.cooking.startedAt)} to {formatDateTime(a.cooking.finishedAt)} ({formatDuration(a.cooking.finishedAt - a.cooking.startedAt)})</>}
                     </p>
                   )}
                   {a.history.length > 1 && (
