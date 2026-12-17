@@ -4,6 +4,7 @@ import Order from '@/app/models/Order';
 import User from '@/app/models/User';
 import LechonSlot from '@/app/models/LechonSlot';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 
 // GET /api/orders/[id] - Get a specific order
 export async function GET(request, { params }) {
@@ -120,6 +121,28 @@ export async function DELETE(request, { params }) {
     await connectToDatabase();
 
     const { id } = await params;
+
+    // Free the slot first, so a failed delete can simply be retried
+    const slot = await LechonSlot.findOneAndUpdate(
+      { currentOrders: id },
+      {
+        $pull: { currentOrders: id },
+        $set: { 'history.$[entry].endCooking': new Date() },
+      },
+      { arrayFilters: [{ 'entry.orderId': new mongoose.Types.ObjectId(id), 'entry.endCooking': null }] }
+    );
+    if (slot) {
+      // Only an occupied slot is reopened; maintenance and out_of_order are kept
+      await LechonSlot.updateOne(
+        {
+          _id: slot._id,
+          status: 'occupied',
+          $expr: { $lt: [{ $size: '$currentOrders' }, '$capacity'] },
+        },
+        { status: 'available' }
+      );
+    }
+
     const deletedOrder = await Order.findByIdAndDelete(id);
 
     if (!deletedOrder) {

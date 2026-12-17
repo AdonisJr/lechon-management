@@ -1,0 +1,182 @@
+'use server';
+
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { run } from '@/server/action';
+import { getDb } from '@/server/db/client';
+import { UserError } from '@/server/errors';
+import { read, readId } from '@/server/forms';
+import { SESSION_COOKIE } from '@/server/session';
+import { logIn, logOut } from '@/server/services/auth';
+import * as bookings from '@/server/services/bookings';
+import * as catalog from '@/server/services/catalog';
+import * as customers from '@/server/services/customers';
+import { recordPayment } from '@/server/services/payments';
+import * as settings from '@/server/services/settings';
+import * as slaughter from '@/server/services/slaughterhouse';
+import * as users from '@/server/services/users';
+
+export async function logInAction(fd) {
+  try {
+    const { token, expiresAt } = await logIn(getDb(), read(fd, 'login'));
+    (await cookies()).set(SESSION_COOKIE, token, {
+      httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', expires: expiresAt, path: '/',
+    });
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    if (error?.name === 'ZodError') return { error: 'Enter your email and password.' };
+    console.error(error);
+    return { error: 'Could not log in right now. Try again.' };
+  }
+  return { ok: true, to: '/app' };
+}
+
+export async function logOutAction() {
+  const jar = await cookies();
+  await logOut(getDb(), jar.get(SESSION_COOKIE)?.value);
+  jar.delete(SESSION_COOKIE);
+  redirect('/app/login');
+}
+
+export const saveCustomerAction = async (fd) => run('customers.manage', async (db, user) => {
+  const id = fd.get('id') ? readId(fd.get('id')) : undefined;
+  const saved = await customers.saveCustomer(db, user, { id, ...read(fd, 'customer') }, { force: fd.get('force') === '1' });
+  return id ? { message: 'Saved.' } : { to: `/app/customers/${saved.id}` };
+});
+
+export const removeCustomerAction = async (fd) => run('customers.manage', async (db, user) => {
+  await customers.removeCustomer(db, user, readId(fd.get('id')));
+  return { to: '/app/customers' };
+});
+
+export const saveProductAction = async (fd) => run('settings.manage', async (db, user) => {
+  const id = fd.get('id') ? readId(fd.get('id')) : undefined;
+  const saved = await catalog.saveProduct(db, user, { id, ...read(fd, 'product') });
+  return id ? { message: 'Saved.' } : { to: `/app/settings/products/${saved.id}` };
+});
+
+export const savePackageAction = async (fd) => run('settings.manage', async (db, user) => {
+  const { price, ...values } = read(fd, 'package');
+  const id = fd.get('id') ? readId(fd.get('id')) : undefined;
+  await catalog.savePackage(db, user, { id, productId: readId(fd.get('productId')), ...values, priceCentavos: price });
+  return { message: id ? 'Saved.' : 'Package added.' };
+});
+
+export const toggleProductAction = async (fd) => run('settings.manage', async (db, user) => {
+  const active = fd.get('active') === 'true';
+  await catalog.setProductActive(db, user, readId(fd.get('id')), active);
+  return {}; // the button and badge show the new state
+});
+
+export const togglePackageAction = async (fd) => run('settings.manage', async (db, user) => {
+  const active = fd.get('active') === 'true';
+  await catalog.setPackageActive(db, user, readId(fd.get('id')), active);
+  return {};
+});
+
+export const saveSettingsAction = async (fd) => run('settings.manage', async (db, user) => {
+  await settings.saveSettings(db, user, read(fd, 'settings'));
+  return { message: 'Saved.' };
+});
+
+export const addPaymentMethodAction = async (fd) => run('settings.manage', async (db, user) => {
+  await settings.addPaymentMethod(db, user, read(fd, 'paymentMethod').name);
+  return { message: 'Added.' };
+});
+
+export const togglePaymentMethodAction = async (fd) => run('settings.manage', async (db, user) => {
+  await settings.setPaymentMethodActive(db, user, readId(fd.get('id')), fd.get('active') === 'true');
+  return {};
+});
+
+export const createUserAction = async (fd) => run('users.manage', async (db, user) => {
+  const created = await users.createUser(db, user, read(fd, 'newUser'));
+  return { to: `/app/users/${created.id}` };
+});
+
+export const updateUserAction = async (fd) => run('users.manage', async (db, user) => {
+  await users.updateUser(db, user, readId(fd.get('id')), read(fd, 'user'));
+  return { message: 'Saved.' };
+});
+
+export const resetPasswordAction = async (fd) => run('users.manage', async (db, user) => {
+  const { password } = read(fd, 'newPassword');
+  await users.resetPassword(db, user, readId(fd.get('id')), password);
+  return { message: 'Password changed. They have been logged out everywhere.' };
+});
+
+export const changeOwnPasswordAction = async (fd) => run('dashboard.view', async (db, user) => {
+  await users.changeOwnPassword(db, user, read(fd, 'ownPassword'));
+  return { message: 'Password changed. Log in again with the new one.', to: '/app/login' };
+});
+
+export const findCustomersAction = async (q) => run('bookings.manage', async (db) => {
+  const { rows } = await customers.listCustomers(db, { q: String(q ?? '').slice(0, 100) });
+  return { rows: rows.slice(0, 8).map((c) => ({ id: c.id, name: c.name, phone: c.phone })) };
+});
+
+export const createBookingAction = async (fd) => run('bookings.manage', async (db, user) => {
+  const v = read(fd, 'booking');
+  const booking = await bookings.createBooking(db, user, {
+    customer: v.customerId ? { id: v.customerId } : { name: v.customerName, phone: v.customerPhone },
+    pickupDay: v.pickupDay, pickupTime: v.pickupTime, notes: v.notes, items: v.items,
+    deposit: v.deposit ? { amountCentavos: v.deposit, methodId: v.depositMethodId, reference: v.depositReference } : null,
+  }, { force: fd.get('force') === '1' });
+  return { to: `/app/bookings/${booking.id}` };
+});
+
+export const updateBookingAction = async (fd) => run('bookings.manage', async (db, user) => {
+  await bookings.updateBookingDetails(db, user, readId(fd.get('id')), read(fd, 'bookingDetails'));
+  return { message: 'Saved.' };
+});
+
+export const updateItemAction = async (fd) => run('bookings.manage', async (db, user) => {
+  const { price, ...v } = read(fd, 'itemEdit');
+  await bookings.updateItem(db, user, readId(fd.get('id')), { ...v, priceCentavos: price });
+  return { message: 'Saved.' };
+});
+
+export const addItemAction = async (fd) => run('bookings.manage', async (db, user) => {
+  await bookings.addItem(db, user, readId(fd.get('bookingId')), read(fd, 'item'));
+  return { message: 'Item added.' };
+});
+
+export const cancelAnimalAction = async (fd) => run('bookings.manage', async (db, user) => {
+  await bookings.cancelAnimal(db, user, readId(fd.get('id')), read(fd, 'reason').reason);
+  return { message: 'Removed from the booking.' };
+});
+
+export const cancelBookingAction = async (fd) => run('bookings.cancel', async (db, user) => {
+  await bookings.cancelBooking(db, user, readId(fd.get('id')), read(fd, 'reason').reason, { force: fd.get('force') === '1' });
+  return { message: 'Booking cancelled.' };
+});
+
+export const recordPaymentAction = async (fd) => run('payments.record', async (db, user) => {
+  const { amount, methodId, reference } = read(fd, 'payment');
+  await recordPayment(db, user, readId(fd.get('bookingId')), { amountCentavos: amount, methodId, reference });
+  return { message: 'Payment saved.' };
+});
+
+// ---- Slaughterhouse ----
+
+export const saveSlaughterhouseAction = async (fd) => run('settings.manage', async (db, user) => {
+  const id = fd.get('id') ? readId(fd.get('id')) : undefined;
+  await slaughter.saveSlaughterhouse(db, user, { id, ...read(fd, 'slaughterhouse') });
+  return { message: id ? 'Saved.' : 'Slaughterhouse added.' };
+});
+
+export const toggleSlaughterhouseAction = async (fd) => run('settings.manage', async (db, user) => {
+  await slaughter.setSlaughterhouseActive(db, user, readId(fd.get('id')), fd.get('active') === 'true');
+  return {};
+});
+
+export const slaughterStepAction = async (fd) => run('slaughterhouse.manage', async (db, user) => {
+  const v = read(fd, 'step');
+  const { count } = await slaughter.advance(db, user, v);
+  return { message: count > 1 ? `${count} animals updated.` : 'Updated.' };
+});
+
+export const undoStepAction = async (fd) => run('slaughterhouse.manage', async (db, user) => {
+  await slaughter.undoStep(db, user, readId(fd.get('id')));
+  return { message: 'Step undone.' };
+});

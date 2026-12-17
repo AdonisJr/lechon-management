@@ -1,0 +1,83 @@
+// How an animal moves from booking to collection. Shared by the server and the pages.
+
+export const statusLabels = {
+  awaiting_delivery: 'Awaiting delivery',
+  delivered: 'Delivered to slaughterhouse',
+  received: 'Received and tagged',
+  slaughtered: 'Slaughtered',
+  ready_for_retrieval: 'Ready to retrieve',
+  retrieved: 'Retrieved',
+  in_storage: 'In storage',
+  preparing: 'Preparing',
+  prepared: 'Prepared',
+  scheduled: 'Scheduled',
+  cooking: 'Cooking',
+  cooked: 'Cooked',
+  ready_for_pickup: 'Ready for pickup',
+  collected: 'Collected',
+  cancelled: 'Cancelled',
+};
+
+/** Products that skip the slaughterhouse are kept in storage, such as bellies in the freezer. */
+export const routeFor = (product) => (product.needsSlaughterhouse ? 'slaughterhouse' : 'storage');
+
+/** Our own stock starts in storage; anything the customer brings starts awaiting delivery. */
+export const initialStatus = (route, service) => (route === 'storage' && service === 'ORDER' ? 'in_storage' : 'awaiting_delivery');
+
+/** True while nothing has happened to the animal since it was booked, so it can still be removed. */
+export const isUntouched = (animal, service) => animal.status === initialStatus(animal.route, service);
+
+export function responsibility(route, service) {
+  if (route === 'slaughterhouse') return service === 'ORDER' ? 'We deliver it to the slaughterhouse' : 'Customer delivers it to the slaughterhouse';
+  return service === 'ORDER' ? 'From our storage' : 'Customer drops it off';
+}
+
+const later = [
+  ['Prepared', ['prepared', 'scheduled']],
+  ['Cooking', ['cooking']],
+  ['Ready', ['cooked', 'ready_for_pickup']],
+  ['Collected', ['collected']],
+];
+const trails = {
+  slaughterhouse: [
+    ['Booked', ['awaiting_delivery']],
+    ['Slaughterhouse', ['delivered', 'received', 'slaughtered', 'ready_for_retrieval']],
+    ['Retrieved', ['retrieved', 'preparing']],
+    ...later,
+  ],
+  storage: [['Booked', ['awaiting_delivery']], ['In storage', ['in_storage', 'preparing']], ...later],
+};
+
+/** The milestones to draw for an animal, and which one it is at. */
+export function trail(animal) {
+  const steps = trails[animal.route];
+  return { steps: steps.map(([label]) => label), at: steps.findIndex(([, statuses]) => statuses.includes(animal.status)) };
+}
+
+/**
+ * Slaughterhouse and drop-off steps, in order. Each moves an animal one status forward and stamps a time
+ * on its slaughterhouse record. Steps cannot be skipped.
+ */
+export const slaughterSteps = [
+  { from: 'awaiting_delivery', to: 'delivered', route: 'slaughterhouse', action: 'Mark delivered', stamp: 'deliveredAt' },
+  { from: 'delivered', to: 'received', route: 'slaughterhouse', action: 'Record tag', stamp: 'receivedAt' },
+  { from: 'received', to: 'slaughtered', route: 'slaughterhouse', action: 'Mark slaughtered', stamp: 'slaughteredAt' },
+  { from: 'slaughtered', to: 'ready_for_retrieval', route: 'slaughterhouse', action: 'Ready to retrieve', stamp: 'readyAt' },
+  { from: 'ready_for_retrieval', to: 'retrieved', route: 'slaughterhouse', action: 'Mark retrieved', stamp: 'retrievedAt' },
+  { from: 'awaiting_delivery', to: 'in_storage', route: 'storage', action: 'Received from customer', stamp: null },
+];
+
+/** The next step for an animal, or null when it has none here. */
+export const nextStep = (animal) =>
+  slaughterSteps.find((s) => s.from === animal.status && s.route === animal.route) ?? null;
+
+/** Statuses while an animal is at the slaughterhouse: it can no longer be removed without closing its tag. */
+export const atSlaughterhouse = ['delivered', 'received', 'slaughtered', 'ready_for_retrieval'];
+
+/** Board tabs. */
+export const stages = {
+  deliver: { label: 'To deliver', statuses: ['awaiting_delivery'] },
+  at: { label: 'At slaughterhouse', statuses: ['delivered', 'received', 'slaughtered'] },
+  ready: { label: 'Ready to retrieve', statuses: ['ready_for_retrieval'] },
+  retrieved: { label: 'Retrieved today', statuses: ['retrieved'] },
+};

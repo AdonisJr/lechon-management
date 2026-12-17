@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import connectToDatabase from '@/app/lib/mongodb';
 import User from '@/app/models/User';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
 // GET /api/users - Get all users for admin
@@ -58,17 +59,24 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    // The schema's minlength would only see the hash, so check the length here
+    if (password.length < 6) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
       return NextResponse.json({ error: 'User with this email already exists' }, { status: 400 });
     }
 
+    const hashedPassword = await bcrypt.hash(password, 12);
+
     // Create new user
     const newUser = await User.create({
       name,
       email: email.toLowerCase(),
-      password,
+      password: hashedPassword,
       role: role || 'user',
     });
 
