@@ -512,7 +512,7 @@ export default function LechonSlots() {
                                                             <div>Customer: {order ? `${order.lastName}, ${order.firstName}` : '--'}</div>
                                                             <div>Code: {order?.code || '--'}</div>
                                                             <div>Kilos: {order?.kilos ?? '--'}</div>
-                                                            <div>Status: <span className="capitalize">{order.status}</span></div>
+                                                            <div>Status: <span className="capitalize">{order?.status || '--'}</span></div>
                                                             <div>Start Cooking: {startCooking ? startCooking.toLocaleString() : '--'}</div>
                                                             <div>End Cooking: {endCooking ? endCooking.toLocaleString() : '--'}</div>
                                                             <div>Elapsed: {duration}</div>

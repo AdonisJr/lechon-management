@@ -83,6 +83,18 @@ export const formatDateTimeObject = (dateTime) => {
 };
 
 /**
+ * Get a date as YYYY-MM-DD in the user's own timezone.
+ * toISOString() uses UTC, which is still yesterday before 8am in the Philippines.
+ * @param {Date} date - The date to format, defaults to now
+ * @returns {string} Local date string
+ */
+export const getLocalDateString = (date = new Date()) => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+/**
  * Get current date in the long format
  * @returns {string} Current date formatted as "Month Day, Year"
  */

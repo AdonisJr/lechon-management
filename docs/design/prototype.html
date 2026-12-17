@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lechon House prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--leaf:#14452f;--leaf2:#1d5a3e;--tag:#ffc91f;--fire:#b8421b;--ink:#17211b;--bg:#f4f6f0;--pale:#dde6d8;--line:#c3cebe;--soft:#4d5b51;--bamboo:#f3e3b8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",sans-serif}
+h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1;margin:0}
+h1{font-size:clamp(34px,4vw,46px)}h2{font-size:28px;margin-bottom:12px}.big{font-size:48px}
+p{margin:6px 0 0;max-width:65ch}
+a,button{color:inherit;font:inherit}
+button{cursor:pointer;border:0;background:none;text-align:left}
+:focus-visible{outline:3px solid #0a66c2;outline-offset:2px}
+.app{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100vh}
+nav{background:var(--leaf);color:#eaf2e6;padding:24px 12px}
+nav .big{font-size:30px;padding:0 12px 18px}
+nav button{display:block;width:100%;min-height:44px;padding:0 12px;border-radius:6px;font-weight:500}
+nav button:hover{background:var(--leaf2)}
+nav [aria-current]{background:var(--tag)!important;color:var(--ink)}
+.head{background:var(--leaf2);color:#f2f7ee;padding:28px 32px}
+.row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.body{padding:28px 32px 40px;display:grid;gap:36px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:36px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:36px;align-items:start}
+.btn{min-height:44px;padding:0 20px;background:var(--leaf);color:#fff;border-radius:6px;font-weight:600}
+.btn.y{background:var(--tag);color:var(--ink)}.btn:disabled{background:#d5dbd1;color:#5a655d;cursor:not-allowed}
+label{display:block;font-weight:600;margin:14px 0 4px}
+input,select{width:100%;min-height:44px;padding:0 12px;border:1px solid #7c8a80;border-radius:6px;background:#fff;color:var(--ink);font:inherit}
+.li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);width:100%}
+.li b{font-variant-numeric:tabular-nums;font-weight:600}
+/* schedule */
+.scroll{overflow-x:auto}.sched{min-width:740px}
+.hrs{margin-left:136px;display:flex;font-size:14px}.hrs span{flex:1}
+.spit{display:flex;align-items:center;margin-top:6px}.spit>div:first-child{width:136px;flex:none;line-height:1.2}
+.spit small{font-size:14px;display:block}
+.lane{position:relative;flex:1}
+.pole{position:absolute;inset:0 0 auto;top:calc(50% - 4px);height:8px;border-radius:4px;background:#d9be7c;box-shadow:inset 0 -3px #a88743}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--tag)}
+.light .now{background:var(--ink)}
+.cook{position:absolute;height:50px;padding:0 15px;border-radius:25px;display:flex;flex-direction:column;justify-content:center;line-height:1.15;overflow:hidden;white-space:nowrap;font-size:13px}
+.cook b{font-size:15px;font-weight:600}
+.cook.now_{background:var(--fire);color:#fff;box-shadow:inset 0 -6px #98340f}
+.cook.next{background:var(--bamboo);color:var(--ink);box-shadow:inset 0 -6px #dbc68d}
+.cook.done{background:#8fb09b;color:#10261a;box-shadow:inset 0 -6px #7a9c87}
+.cook.ghost{background:#fff;color:var(--ink);border:2px dashed var(--ink);z-index:2}
+.cook.ghost.bad{border-color:#b00020;color:#b00020}
+/* stages */
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:2px;border-radius:8px;overflow:hidden}
+.stages button{background:var(--pale);padding:16px;line-height:1.25}.stages .big{display:block;margin-bottom:6px}
+.stages .y{background:var(--tag)}.stages .f{background:var(--fire);color:#fff}
+/* ear tag */
+.tag{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:84px;height:44px;padding:6px 12px 0;background:var(--tag);border-radius:16px 16px 7px 7px;font:700 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;box-shadow:inset 0 -3px #dba800}
+.tag::before{content:"";position:absolute;top:5px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.tag.no{background:none;box-shadow:none;border:2px dashed #7c8a80;font-size:17px;font-weight:600}.tag.no::before{background:#7c8a80}
+.tag.own{background:#fff;box-shadow:inset 0 0 0 2px var(--leaf);border-radius:7px;padding-top:0;font-size:19px}.tag.own::before{display:none}
+.tag.xl{min-width:190px;height:190px;font-size:68px;border-radius:70px 70px 20px 20px;padding-top:34px;overflow:hidden}
+.tag.xl::before{top:20px;width:26px;height:26px}
+/* tracking */
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:24px 14px}
+.lanes h2{font-size:21px;margin:0 0 8px;padding-bottom:8px;border-bottom:3px solid var(--leaf)}
+.an{display:block;width:100%;padding:12px;margin-bottom:8px;border-radius:8px;background:#fff;border:2px solid transparent;line-height:1.3}
+.an:hover{border-color:var(--line)}.an[aria-pressed=true]{border-color:var(--leaf)}
+.an b,.an span{display:block}.an .tag{display:inline-flex;margin-bottom:8px}
+/* trail */
+.animal{padding:18px 0;border-bottom:1px solid var(--line)}
+.trail{display:flex;margin:14px 0 0;padding:0;list-style:none}
+.trail li{flex:1;font-size:14px;line-height:1.25;padding-right:8px}
+.trail li::before{content:"";display:block;height:10px;margin:0 -8px 8px 0;background:var(--pale)}
+.trail li:first-child::before{border-radius:5px 0 0 5px}.trail li:last-child::before{border-radius:0 5px 5px 0;margin-right:0}
+.trail .d::before{background:var(--leaf2)}.trail .c::before{background:var(--tag)}.trail .h::before{background:var(--fire)}
+.trail .c,.trail .h{font-weight:600}.trail small{display:block;font-size:13px;color:var(--soft);font-weight:400}
+.say{margin:14px 0;padding:12px 14px;border-radius:6px;background:var(--pale);font-weight:500}.say.bad{background:#f9dcd8;color:#7d0016}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--line)}th{font-weight:600}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.app{display:block}nav{padding:14px 12px 10px}nav .big{padding-bottom:8px}nav .big br{display:none}#nav{display:flex;overflow-x:auto}nav button{width:auto;flex:none}.head,.body{padding-left:16px;padding-right:16px}
+.trail{display:block}.trail li{display:flex;gap:10px;padding:3px 0}.trail li::before,.trail li:first-child::before,.trail li:last-child::before{width:12px;height:12px;border-radius:50%;margin:4px 0 0;flex:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Main"><div class="big">Lechon<br> House</div><div id="nav"></div></nav>
+<main id="main"></main>
+</div>
+<script>
+{
+// Prototype only: sample data in memory, reset on reload.
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const peso=n=>'₱'+n.toLocaleString('en-PH');
+const clock=h=>{const m=Math.round(h*60),H=Math.floor(m/60);return (H%12||12)+':'+String(m%60).padStart(2,'0')+(H<12?' AM':' PM')};
+const NOW=9+1/3,OPEN=4,CLOSE=18;
+const menu={Today:0,Bookings:0,Customers:'LCH-06',Slaughterhouse:0,Preparation:'LCH-19',Schedule:0,'Cooking now':'LCH-25',Pickup:'LCH-26',Payments:'LCH-27',Reports:'LCH-32 to LCH-34',Settings:'LCH-07, LCH-08, LCH-16 and LCH-20',Users:'LCH-03'};
+const pits=[1,2,3,4].map(i=>({id:'S'+i,name:'Slot '+i}));
+// Share of a slot each size takes, in percent. Any mix fits while the total stays within 100.
+const sizes={'Whole pig':[['Regular pig',100],['Small pig',75]],'Pork belly':[['Regular belly',25],['Large belly',33]],Turkey:[['Turkey',50]],Chicken:[['Chicken',25]],Kambing:[['Kambing',75]]};
+const hours={'Whole pig':4,'Pork belly':2,Kambing:3,Turkey:3,Chicken:1.5};
+const cooks=[['S1','Whole pig',6,10,100,'Dela Cruz'],['S1','Whole pig',10.5,14.5,100,'Reyes'],['S2','Whole pig',4,8,100,'Santos'],['S2','Small pig',8.5,12.5,75,'Lim'],['S3','Pork belly',7,9,99,'Dela Cruz, Ramos',3],['S3','Pork belly',9,11,50,'Ocampo, Tan',2],['S3','Pork belly',13,15,25,'Garcia'],['S4','Kambing',8,11,75,'Dela Cruz'],['S4','Chicken',9,10.5,25,'Uy']].map(([pit,kind,a,b,sp,who,n=1])=>({pit,kind,a,b,sp,who,n}));
+const ready=[{id:'A-0431',kind:'Pork belly',who:'Navarro'},{id:'A-0432',kind:'Pork belly',who:'Navarro'},{id:'A-0435',kind:'Whole pig',who:'Aquino'},{id:'A-0437',kind:'Turkey',who:'Villanueva'}];
+const stages=['Awaiting delivery','Delivered','Received and tagged','Slaughtered','Ready to retrieve','Retrieved'];
+const herd=[['A-0440','Whole pig','Bautista','ORDER',0],['A-0441','Whole pig','Mendoza','LABOR',0],['A-0442','Kambing','Flores','LABOR',0],['A-0443','Whole pig','Castro','ORDER',0],['A-0438','Whole pig','Torres','ORDER',1],['A-0439','Kambing','Pascual','LABOR',1],['A-0434','Whole pig','Cruz','ORDER',2,'318'],['A-0436','Whole pig','Salazar','LABOR',2,'322'],['A-0433','Turkey','Diaz','ORDER',2,'325'],['A-0429','Whole pig','Rivera','ORDER',3,'309'],['A-0430','Kambing','Domingo','LABOR',3,'311'],['A-0426','Whole pig','Gomez','ORDER',4,'301'],['A-0427','Whole pig','Perez','LABOR',4,'304']].map(([id,kind,who,svc,s,tag])=>({id,kind,who,svc,s,tag}));
+const viaTag=['Booked','Slaughterhouse','Retrieved','Prepared','Cooking','Ready','Collected'],viaFreezer=['Booked','From freezer','Prepared','Cooking','Ready','Collected'];
+const mine=[{id:'A-0412',kind:'Whole pig, 18 kg',svc:'ORDER',tag:'287',steps:viaTag,at:4,t:['Dec 12','Dec 18','Dec 19','Dec 19','6:00 AM, Slot 1']},{id:'A-0413',kind:'Pork belly, 1 of 2',svc:'ORDER',steps:viaFreezer,at:5,t:['Dec 12','Dec 19','Dec 19','7:00 AM, Slot 3','9:02 AM','9:15 AM, by Juan']},{id:'A-0414',kind:'Pork belly, 2 of 2',svc:'ORDER',steps:viaFreezer,at:4,t:['Dec 12','Dec 19','Dec 19','7:00 AM, Slot 3','9:02 AM']},{id:'A-0415',kind:'Kambing',svc:'LABOR',tag:'291',steps:viaTag,at:4,t:['Dec 12','Dec 18','Dec 19','Dec 19','8:00 AM, Slot 4']}];
+const isDone=m=>m.at===m.steps.length-1,isReady=m=>m.at===m.steps.length-2;
+const total=19500,pays=[['Dec 12','GCash, deposit',8000],['Dec 18','Cash',5000]];
+let view='Today',pickId='A-0431',pit='S2',at=9.5,size=0,open='A-0438',note='';
+
+// Highest share of a slot in use at any moment between a and b.
+// Back-to-back cooks (one ends as the other starts) do not overlap.
+function peak(p,a,b){const c=cooks.filter(x=>x.pit===p&&x.a<b&&x.b>a);
+ return Math.max(0,...[a,...c.map(x=>Math.max(a,x.a))].map(t=>c.filter(x=>x.a<=t&&x.b>t).reduce((s,x)=>s+x.sp,0)))}
+function verdict(p,kind,a,sp){const r=pits.find(x=>x.id===p),b=a+hours[kind],u=peak(p,a,b);
+ return u+sp>100?{ok:0,t:`Does not fit. ${r.name} is already ${u}% full in that time, and this needs ${sp}%.`}:{ok:1,t:`Fits. ${r.name} will be ${u+sp}% full, ${clock(a)} to ${clock(b)}.`}}
+const inUse=p=>cooks.filter(c=>c.pit===p&&c.a<=NOW&&c.b>NOW).reduce((s,c)=>s+c.sp,0);
+
+function chart(ghost){const pc=h=>(h-OPEN)/(CLOSE-OPEN)*100;
+ return `<div class="scroll"><div class="sched"><div class="hrs">${[4,6,8,10,12,14,16].map(h=>`<span>${clock(h).replace(':00','')}</span>`).join('')}</div>${pits.map(p=>{
+  const list=cooks.filter(c=>c.pit===p.id).sort((x,y)=>x.a-y.a);if(ghost&&ghost.pit===p.id)list.push(ghost);
+  const ends=[];list.forEach(c=>{let i=ends.findIndex(e=>e<=c.a);if(i<0)i=ends.length;ends[i]=c.b;c.lane=i});
+  const h=Math.max(1,ends.length)*56+10;
+  return `<div class="spit"><div><b>${p.name}</b><small>${inUse(p.id)}% full now</small></div><div class="lane" style="height:${h}px"><div class="pole"></div><div class="now" style="left:${pc(NOW)}%"></div>${list.map(c=>`<div class="cook ${c.ghost?'ghost'+(c.ok?'':' bad'):c.b<=NOW?'done':c.a<=NOW?'now_':'next'}" style="left:${pc(c.a)}%;width:${pc(c.b)-pc(c.a)}%;top:${c.lane*56+8}px"><b>${c.n>1?c.n+' × ':''}${c.kind}</b><span>${esc(c.who)}${c.sp<100&&c.b>NOW?', '+c.sp+'%':''}</span></div>`).join('')}</div></div>`}).join('')}</div></div>`}
+
+const count=(...s)=>herd.filter(a=>s.includes(a.s)).length;
+const views={
+Today(){const on=cooks.filter(c=>c.a<=NOW&&c.b>NOW).reduce((s,c)=>s+c.n,0),rd=2+mine.filter(isReady).length,got=mine.filter(isDone).length,paid=pays.slice(2).reduce((s,p)=>s+p[2],0);
+ const st=[[count(0),'Awaiting delivery','Slaughterhouse'],[count(1,2,3),'At the slaughterhouse','Slaughterhouse'],[count(4),'Ready to retrieve','Slaughterhouse','y'],[3+count(5),'Awaiting preparation','Preparation'],[on,'Cooking','Schedule','f'],[rd,'Ready for pickup','Pickup','y'],[got,'Collected today','Bookings']];
+ return `<div class="head"><div class="row"><div><h1>${on} cooking, ${rd} ready for pickup</h1><p>Sunday, December 20, 9:20 AM. Sample data.</p></div><button class="btn y" data-go="Schedule">Schedule an animal</button></div><div style="margin-top:20px">${chart()}</div><p style="margin-top:14px">Red is cooking, cream is scheduled, green is done. Different owners can share a slot. No conflicts.</p></div>
+ <div class="body"><section><h2>Where every animal is</h2><div class="stages">${st.map(([n,l,g,c=''])=>`<button class="${c}" data-go="${g}"><span class="big">${n}</span>${l}</button>`).join('')}</div></section>
+ <div class="cols"><section><h2>Do next</h2>${[['Now',`Retrieve ${count(4)} animals from San Roque`,'Slaughterhouse'],['10:00','Take the Dela Cruz pig off Slot 1','Bookings'],['10:30','Start the Reyes pig on Slot 1','Schedule'],['11:00','Santos collects a whole pig, ₱4,500 to pay','Pickup']].map(([w,t,g])=>`<button class="li" style="justify-content:flex-start" data-go="${g}"><b style="width:56px;flex:none">${w}</b><span>${t}</span></button>`).join('')}</section>
+ <section><h2>Money</h2><div class="big">${peso(31500+paid)}</div><p style="margin:0 0 8px">collected today</p>${[['Collected this month',684200+paid],['Still owed by customers',96400-paid],['ORDER sales this month',612000],['LABOR fees this month',118500]].map(([k,v])=>`<div class="li"><span>${k}</span><b>${peso(v)}</b></div>`).join('')}</section>
+ <section><h2>Bookings taken today</h2><div class="big">6</div><div class="li"><span>ORDER, we bring the animal</span><b>4</b></div><div class="li"><span>LABOR, the customer brings it</span><b>2</b></div><div class="li"><span>Completed this month</span><b>41</b></div></section></div></div>`},
+
+Bookings(){const got=mine.filter(isDone).length,paid=pays.reduce((s,p)=>s+p[2],0),due=total-paid;
+ return `<div class="head"><div class="row"><div><h1>Juan Dela Cruz</h1><p>LCH-2026-0214, booked December 12. Pickup today at 11:30 AM.</p></div><div><div class="big" style="font-size:30px">${got===mine.length?'Completed':got?'Partially completed':'In progress'}</div><span>${got} of ${mine.length} collected. ${due?'Partially paid':'Fully paid'}</span></div></div></div>
+ <div class="body split"><section><h2>Four animals, each on its own trail</h2>${mine.map(m=>`<div class="animal"><div class="row"><div class="row" style="justify-content:flex-start;gap:16px"><span class="tag ${m.tag?'':'own'}">${m.tag||m.id}</span><div><b>${m.kind}</b><br>${m.svc}, ${m.svc==='LABOR'?'customer’s animal, customer delivered it':m.tag?'our animal, we delivered it':'from our freezer, so it carries our own label'}. ${m.id}</div></div>${isReady(m)?`<button class="btn" data-collect="${m.id}">Mark collected</button>`:''}</div><ol class="trail">${m.steps.map((s,i)=>`<li class="${i<m.at||isDone(m)?'d':i===m.at?(s==='Cooking'?'h':'c'):''}"><span>${s}<small>${m.t[i]||''}</small></span></li>`).join('')}</ol></div>`).join('')}
+ <h2 style="margin-top:32px">What was booked</h2><div class="scroll"><table><thead><tr><th>Product</th><th>Service</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Subtotal</th></tr></thead><tbody>${[['Whole pig, 18 kg peak package','ORDER',1,9000],['Pork belly','ORDER',2,3800],['Kambing','LABOR',1,2500]].map(([a,b,q,p])=>`<tr><td>${a}</td><td>${b}</td><td class="r">${q}</td><td class="r">${peso(p)}</td><td class="r">${peso(q*p)}</td></tr>`).join('')}<tr><td>Rush cooking</td><td>Charge</td><td></td><td></td><td class="r">₱400</td></tr></tbody></table></div></section>
+ <aside><h2>Balance</h2><div class="big">${peso(due)}</div><p style="margin:0 0 8px">still to pay of ${peso(total)}</p>${pays.map(([d,h,n])=>`<div class="li"><span>${d}, ${h}</span><b>${peso(n)}</b></div>`).join('')}
+ ${due?`<form id="pay"><label for="amt">Record a payment</label><input id="amt" type="number" min="1" max="${due}" value="${due}" required><label for="how">Method</label><select id="how"><option>Cash<option>GCash<option>Bank transfer</select><button class="btn" style="margin-top:14px">Save payment</button></form>`:''}<p>Collecting and paying are tracked separately.</p></aside></div>`},
+
+Slaughterhouse(){const a=herd.find(x=>x.id===open);
+ return `<div class="head"><h1>San Roque slaughterhouse</h1><p>${herd.filter(x=>x.s<5).length} animals for tomorrow’s cooking. Select one to update it.</p></div><div class="body split"><div class="lanes">${stages.map((s,i)=>`<section><h2>${s} (${count(i)})</h2>${herd.filter(x=>x.s===i).map(x=>`<button class="an" data-open="${x.id}" aria-pressed="${x.id===open}"><span class="tag ${x.tag?'':'no'}">${x.tag?esc(x.tag):'No tag'}</span><b>${x.kind}</b><span>${x.who}</span><span>${x.s?x.svc:x.svc==='ORDER'?'We deliver':'Customer delivers'}</span></button>`).join('')||'<p>None</p>'}</section>`).join('')}</div>
+ <aside><h2>${a.who}, ${a.kind.toLowerCase()}</h2><div style="text-align:center;padding:8px"><span id="prev" class="tag xl ${a.tag?'':'no'}">${a.tag?esc(a.tag):'?'}</span></div><div class="li"><span>Animal</span><b>${a.id}</b></div><div class="li"><span>Owner</span><b>${a.svc==='ORDER'?'Us (ORDER)':'Customer (LABOR)'}</b></div><div class="li"><span>Status</span><b>${stages[a.s]}</b></div>
+ ${a.s===1?`<form id="tagf"><label for="tagn">Number on the ear tag</label><input id="tagn" inputmode="numeric" maxlength="6" autocomplete="off" required><div id="tagmsg" aria-live="polite"></div><button class="btn" style="margin-top:14px">Save tag</button></form>`:a.s<5?`<button class="btn" style="margin-top:16px" data-next="${a.id}">Mark as ${stages[a.s+1].toLowerCase()}</button>`:'<p>Waiting for preparation.</p>'}${a.s===1?'<p>Try 318: it is already in use, so it is refused.</p>':''}</aside></div>`},
+
+Schedule(){const a=ready.find(x=>x.id===pickId);const sp=a&&sizes[a.kind][size][1],v=a&&verdict(pit,a.kind,at,sp);
+ return `<div class="head"><h1>Cooking schedule</h1><p>Sunday, December 20. Mix anything in a slot, with any owners, up to 100% full.</p></div><div class="body"><div class="light">${chart(a&&{pit,kind:a.kind,a:at,b:at+hours[a.kind],n:1,sp,who:a.who,ghost:1,ok:v.ok})}</div>
+ <div class="cols"><section><h2>Prepared and waiting (${ready.length})</h2>${ready.map(x=>`<button class="an" data-pick="${x.id}" aria-pressed="${x.id===pickId}"><b>${x.kind}</b><span>${x.who}, ${x.id}. Cooks for ${hours[x.kind]} hours</span></button>`).join('')||'<p>Every prepared animal is scheduled.</p>'}</section>
+ <section>${a?`<h2>Place ${a.who}’s ${a.kind.toLowerCase()}</h2><label for="size">Size</label><select id="size">${sizes[a.kind].map(([n,s],i)=>`<option value="${i}" ${i===size?'selected':''}>${n}, ${s}% of a slot</option>`).join('')}</select><label for="pit">Slot</label><select id="pit">${pits.map(p=>`<option value="${p.id}" ${p.id===pit?'selected':''}>${p.name}</option>`).join('')}</select><label for="at">Start time</label><select id="at">${Array.from({length:(CLOSE-hours[a.kind]-9.5)*2+1},(_,i)=>9.5+i/2).map(h=>`<option value="${h}" ${h===at?'selected':''}>${clock(h)}</option>`).join('')}</select><div class="say ${v.ok?'':'bad'}" role="status">${v.t}</div><button class="btn" id="assign" ${v.ok?'':'disabled'}>Add to schedule</button>`:''}${note?`<p role="status">${esc(note)}</p>`:''}</section>
+ <section><h2>Space free right now</h2>${pits.map(p=>`<div class="li"><span>${p.name}</span><b>${100-inUse(p.id)}%</b></div>`).join('')}<p>Try it: the first Navarro belly fits beside Lim’s small pig. The second does not, but Slot 3 has room.</p></section></div></div>`}
+};
+function draw(){$('#nav').innerHTML=Object.keys(menu).map(k=>`<button data-go="${k}" ${k===view?'aria-current="page"':''}>${k}</button>`).join('');
+ $('#main').innerHTML=views[view]?views[view]():`<div class="head"><h1>${view}</h1></div><div class="body"><p>Not part of this prototype. It is planned in ${menu[view]}.</p></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go){view=d.go;note='';draw();scrollTo(0,0)}
+ else if(d.pick){pickId=d.pick;note='';size=0;const k=ready.find(x=>x.id===pickId).kind;at=Math.min(at,CLOSE-hours[k]);draw()}
+ else if(d.open){open=d.open;draw()}
+ else if(d.next){herd.find(x=>x.id===d.next).s++;draw()}
+ else if(d.collect){const m=mine.find(x=>x.id===d.collect);m.at=m.steps.length-1;m.t[m.at]='Just now';draw()}
+ else if(b.id==='assign'){const i=ready.findIndex(x=>x.id===pickId),a=ready.splice(i,1)[0];cooks.push({pit,kind:a.kind==='Whole pig'&&size?'Small pig':a.kind,a:at,b:at+hours[a.kind],n:1,sp:sizes[a.kind][size][1],who:a.who});size=0;note=`${a.who}’s ${a.kind.toLowerCase()} is scheduled at ${clock(at)}.`;const n=ready[0];pickId=n?.id;if(n)at=Math.min(at,CLOSE-hours[n.kind]);draw()}});
+document.addEventListener('change',e=>{if(e.target.id==='pit'){pit=e.target.value;draw();$('#pit').focus()}if(e.target.id==='size'){size=+e.target.value;draw();$('#size').focus()}if(e.target.id==='at'){at=+e.target.value;draw();$('#at').focus()}});
+document.addEventListener('input',e=>{if(e.target.id!=='tagn')return;const v=e.target.value.trim(),p=$('#prev');p.textContent=v||'?';p.classList.toggle('no',!v);p.style.fontSize=v.length>4?'46px':'';$('#tagmsg').innerHTML=''});
+document.addEventListener('submit',e=>{e.preventDefault();
+ if(e.target.id==='pay'){pays.push(['Today',$('#how').value,+$('#amt').value]);draw()}
+ if(e.target.id==='tagf'){const v=$('#tagn').value.trim();if(!v)return;const u=herd.find(x=>x.tag===v);if(u){$('#tagmsg').innerHTML=`<div class="say bad">Tag ${esc(v)} is already on ${u.who}’s ${u.kind.toLowerCase()} (${u.id}). Check the number.</div>`;return}const a=herd.find(x=>x.id===open);a.tag=v;a.s=2;draw()}});
+draw();
+}
+</script>
+</body>
+</html>

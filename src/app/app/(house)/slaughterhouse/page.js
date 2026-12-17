@@ -1,0 +1,91 @@
+import Link from 'next/link';
+import { responsibility, stages, statusLabels } from '@/lib/animals';
+import { formatDay, formatTime, manilaDay } from '@/lib/manila';
+import { getDb } from '@/server/db/client';
+import { board, listSlaughterhouses, pickupWindows, slaughterCounts } from '@/server/services/slaughterhouse';
+import { requirePage } from '@/server/session';
+import Icon from '../../Icon';
+import Board from './Board';
+import Filters from './Filters';
+
+export const metadata = { title: 'Slaughterhouse' };
+
+const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
+const stampOf = { delivered: 'deliveredAt', received: 'receivedAt', slaughtered: 'slaughteredAt', ready_for_retrieval: 'readyAt', retrieved: 'retrievedAt' };
+
+export default async function Slaughterhouse({ searchParams }) {
+  await requirePage('slaughterhouse.manage');
+  const sp = await searchParams;
+  const pick = (k) => (typeof sp[k] === 'string' ? sp[k] : '');
+  const values = { house: pick('house'), status: pick('status'), service: pick('service'), when: pick('when'), q: pick('q') };
+  const db = getDb();
+  const [{ tab, today, rows }, counts, houses] = await Promise.all([
+    board(db, { stage: pick('stage'), slaughterhouseId: Number(values.house) || undefined, status: values.status, service: values.service, when: values.when, q: values.q }),
+    slaughterCounts(db),
+    listSlaughterhouses(db),
+  ]);
+  const statusOptions = {
+    deliver: [['slaughter', 'To the slaughterhouse'], ['dropoff', 'Customer drop-offs (freezer)']],
+    at: [['delivered', 'Delivered, no tag yet'], ['received', 'Tagged'], ['slaughtered', 'Slaughtered']],
+  }[tab] ?? [];
+  const whenOptions = Object.entries(pickupWindows).filter(([k]) => k !== 'late' || tab === 'deliver');
+  // Tabs keep the filters that apply to every tab; status is per tab.
+  const keep = new URLSearchParams(Object.entries({ house: values.house, service: values.service, when: values.when === 'late' ? '' : values.when, q: values.q }).filter(([, v]) => v)).toString();
+  const tabCounts = { deliver: counts.deliver, at: counts.at, ready: counts.ready, retrieved: counts.retrieved };
+  const open = houses.filter((h) => h.active).map(({ id, name }) => ({ id, name }));
+
+  const cards = rows.map((r) => {
+    const stamp = r.record && stampOf[r.animal.status] ? r.record[stampOf[r.animal.status]] : null;
+    const stampDay = stamp ? manilaDay(new Date(stamp)) : null;
+    return {
+      id: r.animal.id,
+      code: r.animal.code,
+      what: `${r.productName}${r.quantity > 1 ? `, ${r.animal.unitNumber} of ${r.quantity}` : ''}`,
+      service: r.service,
+      customer: r.customerName,
+      phone: r.customerPhone,
+      number: r.number,
+      bookingId: r.bookingId,
+      pickup: `${r.pickupDay === today ? 'Today' : shortDay(r.pickupDay)}, ${formatTime(r.pickupAt)}`,
+      deliverBy: r.deliverBy ? (r.deliverBy === today ? 'today' : shortDay(r.deliverBy)) : null,
+      late: r.late,
+      dueToday: r.dueToday,
+      urgent: r.urgent,
+      status: statusLabels[r.animal.status],
+      since: stamp ? `${stampDay === today ? '' : `${shortDay(stampDay)}, `}${formatTime(stamp)}` : null,
+      who: r.animal.route === 'storage' ? 'Customer drops it off at our freezer' : responsibility(r.animal.route, r.service),
+      house: r.slaughterhouseName,
+      tag: r.record?.tagNumber ?? null,
+      deliveredBy: r.record?.deliveredByName ?? null,
+      next: r.next ? { to: r.next.to, action: r.next.action } : null,
+      canUndo: r.animal.status !== 'awaiting_delivery',
+    };
+  });
+
+  return (
+    <>
+      <div className="head row">
+        <div>
+          <h1>Slaughterhouse</h1>
+          <p>{formatDay(today)} · delivery, tags, slaughter and retrieval for every animal</p>
+        </div>
+        {counts.due > 0 && <span className="pill hot"><Icon name="clock" size={14} />{counts.due} to deliver by today</span>}
+      </div>
+      <div className="body">
+        <nav className="tabs" aria-label="Stages">
+          {Object.entries(stages).map(([key, s]) => (
+            <Link key={key} href={`/app/slaughterhouse?stage=${key}${keep ? `&${keep}` : ''}`} aria-current={tab === key ? 'page' : undefined}>
+              {s.label}<span className="count">{tabCounts[key]}</span>
+            </Link>
+          ))}
+        </nav>
+        {!open.length && (
+          <p className="say">No slaughterhouse is set up yet. An admin can add one in <Link href="/app/settings#slaughterhouses">Settings</Link>.</p>
+        )}
+        <Filters tab={tab} values={values} houses={houses.map(({ id, name, active }) => ({ id, name, active }))}
+          statusOptions={statusOptions} whenOptions={whenOptions} shown={cards.length} total={tabCounts[tab]} />
+        <Board key={JSON.stringify([tab, values])} tab={tab} cards={cards} houses={open} filtered={Object.values(values).some(Boolean)} />
+      </div>
+    </>
+  );
+}

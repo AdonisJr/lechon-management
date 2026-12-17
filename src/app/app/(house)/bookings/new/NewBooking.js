@@ -1,0 +1,125 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useRef, useState, useTransition } from 'react';
+import { formatPesos, parsePesos } from '@/lib/money';
+import { createBookingAction, findCustomersAction } from '../../../actions';
+import ItemFields from '../ItemFields';
+
+let nextKey = 1;
+const blank = () => ({ key: nextKey++, productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', quantity: 1, notes: '' });
+
+export default function NewBooking({ products, methods, today }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [answer, setAnswer] = useState(null);
+  const [customer, setCustomer] = useState(null); // { id, name, phone } once picked
+  const [isNew, setIsNew] = useState(false);
+  const [search, setSearch] = useState('');
+  const [found, setFound] = useState([]);
+  const [pickupDay, setPickupDay] = useState(today);
+  const [items, setItems] = useState(() => [blank()]);
+  const timer = useRef();
+
+  const total = items.reduce((sum, i) => sum + (parsePesos(i.price) ?? 0) * i.quantity, 0);
+  const unpriced = items.some((i) => i.productId && parsePesos(i.price) === null);
+
+  function find(q) {
+    setSearch(q);
+    clearTimeout(timer.current);
+    if (q.trim().length < 2) return setFound([]);
+    timer.current = setTimeout(async () => setFound((await findCustomersAction(q)).rows ?? []), 250);
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget, event.nativeEvent.submitter);
+    data.set('customerId', customer?.id ?? '');
+    data.set('items', JSON.stringify(items.map(({ key, ...rest }) => rest)));
+    start(async () => {
+      const result = await createBookingAction(data);
+      setAnswer(result);
+      if (result?.to) router.push(result.to);
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="body" style={{ maxWidth: 760 }}>
+      <section>
+        <h2>Customer</h2>
+        {customer ? (
+          <div className="chosen">
+            <span><b>{customer.name}</b><br /><span className="muted">{customer.phone ?? 'No phone'}</span></span>
+            <button type="button" className="btn ghost" onClick={() => { setCustomer(null); setSearch(''); setFound([]); }}>Change</button>
+          </div>
+        ) : isNew ? (
+          <>
+            <div className="grid2">
+              <div><label htmlFor="customerName">Name</label><input id="customerName" name="customerName" required maxLength={100} autoComplete="off" /></div>
+              <div><label htmlFor="customerPhone">Phone</label><input id="customerPhone" name="customerPhone" type="tel" maxLength={40} /></div>
+            </div>
+            <p><button type="button" className="btn ghost" onClick={() => setIsNew(false)}>Find an existing customer instead</button></p>
+          </>
+        ) : (
+          <>
+            <label htmlFor="find">Search by name or phone</label>
+            <input id="find" type="search" value={search} onChange={(e) => find(e.target.value)} autoComplete="off" placeholder="Type at least 2 letters" />
+            <div className="found" aria-live="polite">
+              {found.map((c) => (
+                <button type="button" key={c.id} onClick={() => setCustomer(c)}>
+                  <b>{c.name}</b> <span className="muted">{c.phone ?? ''}</span>
+                </button>
+              ))}
+              {search.trim().length >= 2 && !found.length && <p className="muted">No match.</p>}
+            </div>
+            <p><button type="button" className="btn ghost" onClick={() => setIsNew(true)}>New customer</button></p>
+          </>
+        )}
+      </section>
+
+      <section>
+        <h2>Pickup</h2>
+        <div className="grid2">
+          <div><label htmlFor="pickupDay">Date</label><input id="pickupDay" name="pickupDay" type="date" value={pickupDay} min={today} onChange={(e) => setPickupDay(e.target.value)} required /></div>
+          <div><label htmlFor="pickupTime">Time</label><input id="pickupTime" name="pickupTime" type="time" defaultValue="10:00" required /></div>
+        </div>
+      </section>
+
+      <section style={{ display: 'grid', gap: 12 }}>
+        <h2 style={{ margin: 0 }}>What they ordered</h2>
+        {items.map((item, i) => (
+          <ItemFields key={item.key} item={item} index={i} products={products}
+            onChange={(next) => setItems(items.map((x) => (x.key === item.key ? next : x)))}
+            onRemove={items.length > 1 ? () => setItems(items.filter((x) => x.key !== item.key)) : null} />
+        ))}
+        <button type="button" className="btn ghost" onClick={() => setItems([...items, blank()])}>Add another item</button>
+      </section>
+
+      <section>
+        <h2>Deposit</h2>
+        <div className="grid2">
+          <div><label htmlFor="deposit">Amount, ₱</label><input id="deposit" name="deposit" inputMode="decimal" placeholder="None" /></div>
+          <div>
+            <label htmlFor="depositMethodId">Paid by</label>
+            <select id="depositMethodId" name="depositMethodId" defaultValue="">
+              <option value="">Pick one</option>
+              {methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </div>
+          <div><label htmlFor="depositReference">Reference</label><input id="depositReference" name="depositReference" maxLength={80} placeholder="GCash ref, optional" /></div>
+        </div>
+        <label htmlFor="notes">Booking notes</label>
+        <textarea id="notes" name="notes" maxLength={1000} placeholder="Optional" />
+      </section>
+
+      <div className="totalbar">
+        <span><span className="big" style={{ fontSize: 30 }}>{formatPesos(total)}</span> {unpriced && <span>, some prices missing</span>}</span>
+        <div className="actions" style={{ margin: 0 }}>
+          {answer?.confirm && <button className="btn ghost" style={{ color: '#fff' }} name="force" value="1" disabled={pending}>{answer.confirm}</button>}
+          <button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Save booking'}</button>
+        </div>
+        {answer?.error && <p className="say bad" role="alert" style={{ width: '100%', margin: 0 }}>{answer.error}</p>}
+      </div>
+    </form>
+  );
+}

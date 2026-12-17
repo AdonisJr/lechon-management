@@ -1,0 +1,329 @@
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { atSlaughterhouse, initialStatus, isUntouched, routeFor } from '../../lib/animals.js';
+import { progress, summarize } from '../../lib/bookings.js';
+import { manilaDay, manilaMoment } from '../../lib/manila.js';
+import {
+  animalStatusHistory, animals, bookingCounters, bookingItems, bookings, customers, packages, paymentMethods,
+  payments, products, slaughterhouseRecords, slaughterhouses, users,
+} from '../db/schema.js';
+import { UserError } from '../errors.js';
+import { audit } from './audit.js';
+import { phoneKey, saveCustomer } from './customers.js';
+import { addPayment } from './payments.js';
+import { closeTags } from './slaughterhouse.js';
+
+const PAGE_SIZE = 30;
+
+async function nextNumber(tx, year) {
+  const [row] = await tx.insert(bookingCounters).values({ year, last: 1 })
+    .onConflictDoUpdate({ target: bookingCounters.year, set: { last: sql`${bookingCounters.last} + 1` } })
+    .returning();
+  return `LCH-${year}-${String(row.last).padStart(4, '0')}`;
+}
+
+/** Check each requested item against the catalog and work out what to store. */
+async function priceItems(tx, items) {
+  const ids = [...new Set(items.map((i) => i.productId))];
+  const found = await tx.select().from(products).where(inArray(products.id, ids));
+  const offers = await tx.select().from(packages).where(inArray(packages.productId, ids));
+  return items.map((item) => {
+    const product = found.find((p) => p.id === item.productId);
+    if (!product?.active) throw new UserError(`${product?.name ?? 'A product'} can no longer be booked.`);
+    let listPriceCentavos = null;
+    if (item.packageId) {
+      const pkg = offers.find((p) => p.id === item.packageId);
+      if (!pkg?.active || pkg.productId !== product.id || pkg.service !== item.service) {
+        throw new UserError(`The package picked for ${product.name} is not offered for ${item.service}. Pick it again.`);
+      }
+      listPriceCentavos = pkg.priceCentavos;
+    }
+    return { item, product, listPriceCentavos, route: routeFor(product) };
+  });
+}
+
+/** Insert items with one animal record each per quantity, and their first history entry. */
+async function insertItems(tx, actor, bookingId, priced) {
+  for (const { item, listPriceCentavos, route } of priced) {
+    const [row] = await tx.insert(bookingItems).values({
+      bookingId, productId: item.productId, service: item.service, packageId: item.packageId ?? null,
+      kilos: item.kilos ?? null, listPriceCentavos, unitPriceCentavos: item.priceCentavos,
+      quantity: item.quantity, notes: item.notes ?? null,
+    }).returning();
+    const status = initialStatus(route, item.service);
+    const made = await tx.insert(animals).values(
+      Array.from({ length: item.quantity }, (_, i) => ({ bookingItemId: row.id, unitNumber: i + 1, route, status })),
+    ).returning({ id: animals.id });
+    await tx.insert(animalStatusHistory).values(
+      made.map((a) => ({ animalId: a.id, toStatus: status, userId: actor.id, remarks: 'Booked' })),
+    );
+  }
+}
+
+/**
+ * Take a booking. customer is { id } for an existing customer or { name, phone } for a new one.
+ * Everything is saved together, or nothing is.
+ */
+export async function createBooking(db, actor, input, { force = false } = {}) {
+  const { customer, pickupDay, pickupTime, notes, items, deposit } = input;
+  if (!items.length) throw new UserError('Add at least one item.');
+  return db.transaction(async (tx) => {
+    let customerId = customer.id;
+    if (customerId) {
+      const [found] = await tx.select({ id: customers.id }).from(customers)
+        .where(and(eq(customers.id, customerId), isNull(customers.deletedAt)));
+      if (!found) throw new UserError('That customer no longer exists. Pick another.');
+    } else {
+      customerId = (await saveCustomer(tx, actor, { name: customer.name, phone: customer.phone }, { force })).id;
+    }
+
+    const priced = await priceItems(tx, items);
+    const bookedOn = manilaDay();
+    const [booking] = await tx.insert(bookings).values({
+      number: await nextNumber(tx, Number(bookedOn.slice(0, 4))),
+      customerId, bookedOn, pickupAt: manilaMoment(pickupDay, pickupTime), notes: notes ?? null, createdBy: actor.id,
+    }).returning();
+    await insertItems(tx, actor, booking.id, priced);
+
+    if (deposit?.amountCentavos) {
+      await addPayment(tx, actor, booking.id, { ...deposit, kind: 'deposit' });
+    }
+    await audit(tx, {
+      actor, action: 'create', module: 'bookings', recordId: booking.id,
+      after: { number: booking.number, customerId, pickupAt: booking.pickupAt, items },
+    });
+    return booking;
+  });
+}
+
+/** Everything about one booking, with its totals. */
+export async function getBooking(db, id) {
+  const [row] = await db.select({ booking: bookings, customer: customers, createdByName: users.name })
+    .from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId))
+    .innerJoin(users, eq(users.id, bookings.createdBy)).where(eq(bookings.id, id));
+  if (!row) return null;
+  const items = await db.select({ item: bookingItems, productName: products.name }).from(bookingItems)
+    .innerJoin(products, eq(products.id, bookingItems.productId))
+    .where(eq(bookingItems.bookingId, id)).orderBy(asc(bookingItems.id));
+  const itemIds = items.map((i) => i.item.id);
+  const herd = itemIds.length
+    ? await db.select().from(animals).where(inArray(animals.bookingItemId, itemIds)).orderBy(asc(animals.id))
+    : [];
+  const herdIds = herd.map((a) => a.id);
+  const trips = herdIds.length
+    ? await db.select({ trip: slaughterhouseRecords, house: slaughterhouses.name }).from(slaughterhouseRecords)
+      .innerJoin(slaughterhouses, eq(slaughterhouses.id, slaughterhouseRecords.slaughterhouseId))
+      .where(and(inArray(slaughterhouseRecords.animalId, herdIds), isNull(slaughterhouseRecords.voidedAt)))
+    : [];
+  const history = herdIds.length
+    ? await db.select({ entry: animalStatusHistory, by: users.name }).from(animalStatusHistory)
+      .leftJoin(users, eq(users.id, animalStatusHistory.userId))
+      .where(inArray(animalStatusHistory.animalId, herdIds)).orderBy(asc(animalStatusHistory.id))
+    : [];
+  const paid = await db.select({ payment: payments, method: paymentMethods.name, receivedByName: users.name })
+    .from(payments).innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId))
+    .innerJoin(users, eq(users.id, payments.receivedBy))
+    .where(eq(payments.bookingId, id)).orderBy(asc(payments.paidAt), asc(payments.id));
+
+  const result = {
+    ...row.booking,
+    customer: row.customer,
+    createdByName: row.createdByName,
+    items: items.map(({ item, productName }) => ({ ...item, productName })),
+    animals: herd.map((a) => {
+      const { item, productName } = items.find((i) => i.item.id === a.bookingItemId);
+      const trip = trips.find((t) => t.trip.animalId === a.id);
+      return {
+        ...a, productName, service: item.service, quantity: item.quantity,
+        trip: trip ? { ...trip.trip, slaughterhouse: trip.house } : null,
+        history: history.filter((h) => h.entry.animalId === a.id).map((h) => ({ ...h.entry, by: h.by })),
+      };
+    }),
+    payments: paid.map(({ payment, method, receivedByName }) => ({ ...payment, method, receivedByName })),
+  };
+  return { ...result, summary: summarize(result) };
+}
+
+// What a booking costs (animals not removed) and what was paid (payments not voided), for use inside queries on bookings.
+const totalSql = () => sql`coalesce((select sum(${bookingItems.unitPriceCentavos} * (select count(*) from ${animals}
+      where ${animals.bookingItemId} = ${bookingItems.id} and ${animals.status} <> 'cancelled'))
+    from ${bookingItems} where ${bookingItems.bookingId} = ${bookings.id}), 0)`.mapWith(Number);
+const paidSql = () => sql`coalesce((select sum(${payments.amountCentavos}) from ${payments}
+    where ${payments.bookingId} = ${bookings.id} and ${payments.voidedAt} is null), 0)`.mapWith(Number);
+
+/** Bookings for the list page, newest pickup last unless asked. Totals are worked out in the database. */
+export async function listBookings(db, { q = '', customerId, status, service, productId, pickupDay, bookedOn, upcoming = false, page = 1 } = {}) {
+  const text = q.trim();
+  const digits = /[a-z]/i.test(text) ? null : phoneKey(text);
+  const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+  const itemFilter = (where) => sql`exists (select 1 from ${bookingItems} where ${bookingItems.bookingId} = ${bookings.id} and ${where})`;
+  const nextDay = (day) => manilaMoment(new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10), '00:00');
+  const where = and(
+    text ? or(
+      ilike(bookings.number, like), ilike(customers.name, like), digits ? ilike(customers.phoneKey, `%${digits}%`) : undefined,
+      // an animal code such as A-0007, or the slaughterhouse's tag on it
+      sql`exists (select 1 from ${animals} join ${bookingItems} on ${bookingItems.id} = ${animals.bookingItemId}
+        left join ${slaughterhouseRecords} on ${slaughterhouseRecords.animalId} = ${animals.id} and ${slaughterhouseRecords.voidedAt} is null
+        where ${bookingItems.bookingId} = ${bookings.id} and (${animals.code} ilike ${like} or ${slaughterhouseRecords.tagNumber} ilike ${like}))`,
+    ) : undefined,
+    customerId ? eq(bookings.customerId, customerId) : undefined,
+    status ? eq(bookings.status, status) : undefined,
+    service ? itemFilter(sql`${bookingItems.service} = ${service}`) : undefined,
+    productId ? itemFilter(sql`${bookingItems.productId} = ${productId}`) : undefined,
+    pickupDay ? and(gte(bookings.pickupAt, manilaMoment(pickupDay, '00:00')), lt(bookings.pickupAt, nextDay(pickupDay))) : undefined,
+    bookedOn ? eq(bookings.bookedOn, bookedOn) : undefined,
+    upcoming ? gte(bookings.pickupAt, manilaMoment(manilaDay(), '00:00')) : undefined,
+  );
+  const total = totalSql();
+  const paid = paidSql();
+  // Counts what is still booked; a cancelled booking shows what it was.
+  const what = sql`(select string_agg(x.n || ' × ' || x.name || ' ' || x.service, ', ' order by x.id) from (
+      select ${bookingItems.id} as id, ${products.name} as name, ${bookingItems.service} as service,
+        case when ${bookings.status} = 'cancelled' then ${bookingItems.quantity}
+          else (select count(*) from ${animals} where ${animals.bookingItemId} = ${bookingItems.id} and ${animals.status} <> 'cancelled') end as n
+      from ${bookingItems} join ${products} on ${products.id} = ${bookingItems.productId} where ${bookingItems.bookingId} = ${bookings.id}
+    ) x where x.n > 0)`;
+
+  // Each animal with its code, where it is, and the slaughterhouse tag on it.
+  const herd = sql`(select coalesce(json_agg(json_build_object(
+        'code', ${animals.code}, 'status', ${animals.status}, 'route', ${animals.route}, 'product', ${products.name},
+        'tag', ${slaughterhouseRecords.tagNumber}, 'house', ${slaughterhouses.name}) order by ${animals.id}), '[]'::json)
+      from ${animals} join ${bookingItems} on ${bookingItems.id} = ${animals.bookingItemId}
+      join ${products} on ${products.id} = ${bookingItems.productId}
+      left join ${slaughterhouseRecords} on ${slaughterhouseRecords.animalId} = ${animals.id} and ${slaughterhouseRecords.voidedAt} is null
+      left join ${slaughterhouses} on ${slaughterhouses.id} = ${slaughterhouseRecords.slaughterhouseId}
+      where ${bookingItems.bookingId} = ${bookings.id})`;
+
+  const base = () => db.select({ n: count() }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where);
+  const [{ n }] = await base();
+  const pages = Math.max(1, Math.ceil(n / PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), pages);
+  const rows = await db.select({
+    id: bookings.id, number: bookings.number, status: bookings.status, pickupAt: bookings.pickupAt, bookedOn: bookings.bookedOn,
+    customerId: customers.id, customerName: customers.name, customerPhone: customers.phone, total, paid, what, herd,
+  }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where)
+    .orderBy(upcoming ? asc(bookings.pickupAt) : desc(bookings.pickupAt), desc(bookings.id))
+    .limit(PAGE_SIZE).offset((current - 1) * PAGE_SIZE);
+  return {
+    rows: rows.map((r) => ({ ...r, herd: typeof r.herd === 'string' ? JSON.parse(r.herd) : r.herd ?? [], balance: r.total - r.paid })),
+    total: n, page: current, pages,
+  };
+}
+
+/** Lock a booking for changes and refuse if it is cancelled. */
+async function openBooking(tx, id) {
+  const [booking] = await tx.select().from(bookings).where(eq(bookings.id, id)).for('update');
+  if (!booking) throw new UserError('That booking no longer exists.');
+  if (booking.status === 'cancelled') throw new UserError('This booking is cancelled and cannot be changed.');
+  return booking;
+}
+
+export async function updateBookingDetails(db, actor, id, { pickupDay, pickupTime, notes }) {
+  await db.transaction(async (tx) => {
+    const before = await openBooking(tx, id);
+    const [after] = await tx.update(bookings).set({ pickupAt: manilaMoment(pickupDay, pickupTime), notes: notes ?? null })
+      .where(eq(bookings.id, id)).returning();
+    await audit(tx, { actor, action: 'update', module: 'bookings', recordId: id, before, after });
+  });
+}
+
+export async function updateItem(db, actor, itemId, { kilos, priceCentavos, notes }) {
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(bookingItems).where(eq(bookingItems.id, itemId));
+    if (!before) throw new UserError('That item no longer exists.');
+    await openBooking(tx, before.bookingId);
+    const [after] = await tx.update(bookingItems).set({ kilos: kilos ?? null, unitPriceCentavos: priceCentavos, notes: notes ?? null })
+      .where(eq(bookingItems.id, itemId)).returning();
+    await audit(tx, { actor, action: 'update', module: 'booking_items', recordId: itemId, before, after });
+  });
+}
+
+export async function addItem(db, actor, bookingId, item) {
+  await db.transaction(async (tx) => {
+    await openBooking(tx, bookingId);
+    await insertItems(tx, actor, bookingId, await priceItems(tx, [item]));
+    await audit(tx, { actor, action: 'add_item', module: 'bookings', recordId: bookingId, after: item });
+  });
+}
+
+async function setStatus(tx, actor, animal, toStatus, remarks) {
+  await tx.update(animals).set({ status: toStatus }).where(eq(animals.id, animal.id));
+  await tx.insert(animalStatusHistory).values({ animalId: animal.id, fromStatus: animal.status, toStatus, userId: actor.id, remarks });
+}
+
+async function herdOf(tx, bookingId) {
+  return tx.select({ animal: animals, service: bookingItems.service }).from(animals)
+    .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
+    .where(eq(bookingItems.bookingId, bookingId)).for('update', { of: animals });
+}
+
+/** Remove one animal from a booking, such as when a customer wants one fewer. Only before work starts on it. */
+export async function cancelAnimal(db, actor, animalId, reason) {
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select({ bookingId: bookingItems.bookingId }).from(animals)
+      .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId)).where(eq(animals.id, animalId));
+    if (!row) throw new UserError('That animal no longer exists.');
+    await openBooking(tx, row.bookingId);
+    const herd = await herdOf(tx, row.bookingId);
+    const target = herd.find((h) => h.animal.id === animalId);
+    if (target.animal.status === 'cancelled') throw new UserError('That animal is already removed.');
+    if (!isUntouched(target.animal, target.service)) throw new UserError('Work has started on this animal, so it cannot be removed.');
+    if (herd.filter((h) => h.animal.status !== 'cancelled').length === 1) {
+      throw new UserError('This is the last animal on the booking. Cancel the booking instead.');
+    }
+    await setStatus(tx, actor, target.animal, 'cancelled', reason);
+    const after = herd.map((h) => (h.animal.id === animalId ? { ...h.animal, status: 'cancelled' } : h.animal));
+    await tx.update(bookings).set({ status: progress(after) }).where(eq(bookings.id, row.bookingId));
+    await audit(tx, { actor, action: 'cancel_animal', module: 'bookings', recordId: row.bookingId, after: { animalId, reason } });
+  });
+}
+
+/** Cancel a booking. Its records stay for history; animals not yet collected are marked cancelled. */
+export async function cancelBooking(db, actor, id, reason, { force = false } = {}) {
+  await db.transaction(async (tx) => {
+    const before = await openBooking(tx, id);
+    const herd = await herdOf(tx, id);
+    if (herd.some((h) => h.animal.status === 'collected')) {
+      throw new UserError('Some animals were already collected, so the booking cannot be cancelled. Remove the others one by one.');
+    }
+    const started = herd.filter((h) => [...atSlaughterhouse, 'retrieved'].includes(h.animal.status));
+    if (started.length && !force) {
+      throw new UserError(
+        `${started.map((h) => h.animal.code).join(', ')} ${started.length === 1 ? 'is' : 'are'} already at the slaughterhouse or retrieved. Cancelling closes ${started.length === 1 ? 'its tag' : 'their tags'}.`,
+        { confirm: 'Cancel anyway' },
+      );
+    }
+    await closeTags(tx, herd.map((h) => h.animal.id));
+    for (const { animal } of herd.filter((h) => h.animal.status !== 'cancelled')) {
+      await setStatus(tx, actor, animal, 'cancelled', `Booking cancelled: ${reason}`);
+    }
+    const [after] = await tx.update(bookings)
+      .set({ status: 'cancelled', cancelledAt: new Date(), cancelledBy: actor.id, cancelReason: reason })
+      .where(eq(bookings.id, id)).returning();
+    await audit(tx, { actor, action: 'cancel', module: 'bookings', recordId: id, before, after });
+  });
+}
+
+/** Today's bookings and pickups, for the dashboard. */
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Numbers for the Today page. */
+export async function todayCounts(db) {
+  const today = manilaDay();
+  const hasService = (service) => sql`count(*) filter (where exists (select 1 from ${bookingItems} where ${bookingItems.bookingId} = ${bookings.id} and ${bookingItems.service} = ${service}))`.mapWith(Number);
+  const live = ne(bookings.status, 'cancelled');
+  const between = (from, to) => and(gte(bookings.pickupAt, manilaMoment(from, '00:00')), lt(bookings.pickupAt, manilaMoment(to, '00:00')));
+  const [[taken], [lastWeek], [pickups], [due], [owed]] = await Promise.all([
+    db.select({ n: count(), order: hasService('ORDER'), labor: hasService('LABOR') }).from(bookings).where(eq(bookings.bookedOn, today)),
+    db.select({ n: count() }).from(bookings).where(eq(bookings.bookedOn, addDays(today, -7))),
+    db.select({ n: count() }).from(bookings).where(and(live, between(today, addDays(today, 1)))),
+    db.select({ n: count() }).from(animals)
+      .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
+      .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
+      .where(and(live, ne(animals.status, 'cancelled'), between(today, addDays(today, 7)))),
+    db.select({
+      centavos: sql`coalesce(sum(greatest(${totalSql()} - ${paidSql()}, 0)), 0)`.mapWith(Number),
+      bookings: sql`count(*) filter (where ${totalSql()} > ${paidSql()})`.mapWith(Number),
+    }).from(bookings).where(live),
+  ]);
+  return { today, taken, lastWeek: lastWeek.n, pickups: pickups.n, animalsThisWeek: due.n, owed };
+}
