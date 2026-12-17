@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { noticeAction, releaseAction } from '../../actions';
+import { noticeAction, recordPaymentAction, releaseAction } from '../../actions';
 import Form from '../../Form';
 
 const tone = { ready_for_pickup: 'ok', cooked: 'y', cooking: 'hot', collected: 'off' };
@@ -11,7 +11,7 @@ const tone = { ready_for_pickup: 'ok', cooked: 'y', cooking: 'hot', collected: '
  * One booking at the pickup counter: who, when, what is owed, and each animal.
  * Animals ready for pickup can be ticked and released; the others show how far along they are.
  */
-export default function ReleaseCard({ book }) {
+export default function ReleaseCard({ book, methods = [], canPay = false }) {
   const ready = book.animals.filter((a) => a.status === 'ready_for_pickup').map((a) => a.id);
   const [ticked, setPicked] = useState(ready);
   const picked = ticked.filter((id) => ready.includes(id)); // an animal just released is no longer ready
@@ -33,8 +33,27 @@ export default function ReleaseCard({ book }) {
 
       <p className={`money small ${owed ? 'owed' : ''}`}>
         {owed ? <><b>{book.owed} still owed</b> · paid {book.paid} of {book.total}</> : <>{book.payment} · {book.total}</>}
-        {owed && <> · <Link href={`/app/bookings/${book.id}#payments`}>Take payment</Link></>}
       </p>
+
+      {owed && canPay && (
+        <details className="more pay" open={book.readyCount > 0}>
+          <summary>Take payment</summary>
+          {/* keyed by the balance so the amount refills with what is still owed after each payment */}
+          <Form key={book.balance} action={recordPaymentAction} submit="Save payment" className="moveform">
+            <input type="hidden" name="bookingId" value={book.id} />
+            <label htmlFor={`pa${book.id}`}>Payment, ₱</label>
+            <input id={`pa${book.id}`} name="amount" inputMode="decimal" defaultValue={book.owedInput} required />
+            <label htmlFor={`pm${book.id}`}>Paid by</label>
+            <select id={`pm${book.id}`} name="methodId" required defaultValue="">
+              <option value="" disabled>Pick one</option>
+              {methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+            <label htmlFor={`pr${book.id}`}>Reference</label>
+            <input id={`pr${book.id}`} name="reference" maxLength={80} placeholder="Optional, such as a GCash number" />
+          </Form>
+        </details>
+      )}
+      {owed && !canPay && <p className="muted small" style={{ margin: 0 }}>Ask someone who records payments to take it on the <Link href={`/app/bookings/${book.id}#payments`}>booking</Link>.</p>}
 
       <ul className="pickanimals">
         {book.animals.map((a) => (

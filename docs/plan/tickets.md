@@ -138,6 +138,8 @@ Products that skip the slaughterhouse start at `in_storage` and go straight to `
 
 **LCH-26 done December 18, 2026.** The Pickup page lists bookings with animals ready to release, bookings due today or late that are not ready yet, and animals collected today. Ready animals are ticked and released together or one by one, with who collected them (optional) and a note; the booking becomes Partially completed, then Completed. Releasing while money is owed asks to confirm and notes the amount in the history (D5). A release can be undone, which reopens the booking. Staff record that the customer was told (called, texted, messaged or in person), shown on the card and the booking. Today shows ready, late and collected counts. Staff have `pickup.manage`. Migration `0012_pickup` must be applied with `npm run db:migrate`.
 
+**LCH-27 done December 18, 2026.** The Payments page lists every payment for a period (Today, Yesterday, Last 7 days, This month, or any dates), grouped by day with day subtotals, and filtered by method, kind (deposit or payment) and a search on booking number, customer or reference. Totals per method count every match and leave out voided payments, which stay listed and marked. Each payment links to its booking. The list shows the latest 300. Payments can also be taken on the pickup card. Staff have it through `payments.record`. No migration.
+
 ## Phase 6: Reports and launch
 
 | Ticket | Work | Size | Needs | Done when |

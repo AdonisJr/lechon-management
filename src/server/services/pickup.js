@@ -50,7 +50,7 @@ export async function release(db, actor, { bookingId, animalIds, collectedBy, no
     }
     const owed = await owedOn(tx, booking, items, herd);
     if (owed > 0 && !force) {
-      throw new UserError(`${formatPesos(owed)} is still owed on ${booking.number}. Take the payment first, or release anyway.`, { confirm: 'Release anyway' });
+      throw new UserError(`${formatPesos(owed)} is still owed on ${booking.number}. Take the payment on this card first, or release anyway.`, { confirm: 'Release anyway' });
     }
     const remarks = [
       `Collected${collectedBy?.trim() ? ` by ${collectedBy.trim()}` : ''}${owed > 0 ? `, with ${formatPesos(owed)} still owed` : ''}`,
