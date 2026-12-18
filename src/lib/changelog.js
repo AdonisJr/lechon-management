@@ -5,6 +5,14 @@
 
 export const changelog = [
   {
+    version: '1.0.1',
+    date: '2026-12-18',
+    title: 'Pages open right away',
+    changes: [
+      'Opening a page responds at once with a loading placeholder, instead of the old page staying on screen until the new one is ready.',
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2026-12-18',
     title: 'First release',
