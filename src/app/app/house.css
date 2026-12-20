@@ -141,7 +141,14 @@ a.stat:hover{border-color:var(--line2)}
 .login .card{width:min(100%,420px);padding:32px}
 .login .brand{padding:0 0 20px}
 
-.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:14px}
+.pager{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-top:14px;font-size:14px}
+.pager .count{color:var(--soft)}
+.pager .pages,.pager .per{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pager .per{color:var(--soft)}
+.pager .num{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--line2);background:#fff;text-decoration:none;color:var(--ink);font-weight:600}
+.pager .num:hover{border-color:var(--e2)}
+.pager .num.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pager .gap{color:var(--faint);padding:0 2px}
 
 /* Bookings */
 .rows{display:grid;gap:10px}

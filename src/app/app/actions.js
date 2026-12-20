@@ -126,7 +126,8 @@ export const createBookingAction = async (fd) => run('bookings.manage', async (d
     pickupDay: v.pickupDay, pickupTime: v.pickupTime, notes: v.notes, items: v.items,
     deposit: v.deposit ? { amountCentavos: v.deposit, methodId: v.depositMethodId, reference: v.depositReference } : null,
   }, { force: fd.get('force') === '1' });
-  return { to: `/app/bookings/${booking.id}` };
+  // Back to the list, which says it was saved and links to it.
+  return { to: `/app/bookings?saved=${booking.id}&n=${encodeURIComponent(booking.number)}` };
 });
 
 export const updateBookingAction = async (fd) => run('bookings.manage', async (db, user) => {
