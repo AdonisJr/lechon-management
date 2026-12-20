@@ -5,6 +5,15 @@
 
 export const changelog = [
   {
+    version: '1.0.2',
+    date: '2026-12-20',
+    title: 'Bookings list in pages',
+    changes: [
+      'Saving a new booking goes back to the bookings list, which says the booking was saved and links to it.',
+      'The bookings list shows 20 bookings per page, with Previous, Next and page numbers. Choose 50 or 100 per page to see more at once.',
+    ],
+  },
+  {
     version: '1.0.1',
     date: '2026-12-18',
     title: 'Pages open right away',

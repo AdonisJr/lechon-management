@@ -4,7 +4,7 @@ import { bookingStatusLabels } from '@/lib/bookings';
 import { formatTime, isDay, manilaDay } from '@/lib/manila';
 import { formatPesos } from '@/lib/money';
 import { getDb } from '@/server/db/client';
-import { listBookings } from '@/server/services/bookings';
+import { PAGE_SIZES, listBookings } from '@/server/services/bookings';
 import { listProducts } from '@/server/services/catalog';
 import { requirePage } from '@/server/session';
 import Icon from '../../Icon';
@@ -27,6 +27,12 @@ function when(pickupAt, today) {
   if (d === 1) return 'Tomorrow';
   if (d === -1) return 'Yesterday';
   return d > 0 ? `In ${d} days` : `${-d} days ago`;
+}
+
+/** Page numbers to show: the first, the last, and two either side of the current one, with gaps. */
+function pageNumbers(page, pages) {
+  const keep = [...new Set([1, pages, page - 2, page - 1, page, page + 1, page + 2])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  return keep.flatMap((n, i) => (i && n - keep[i - 1] > 1 ? ['gap', n] : [n]));
 }
 
 function PayBadge({ b }) {
@@ -52,11 +58,15 @@ export default async function Bookings({ searchParams }) {
     bookedOn: isDay(pick('booked')) ? pick('booked') : undefined,
     upcoming: view === 'upcoming',
     page: Number(pick('page')) || 1,
+    perPage: Number(pick('per')) || PAGE_SIZES[0],
   };
+  // Just saved a booking: say so, with a link to it.
+  const savedId = Number(pick('saved')) || null;
+  const savedNumber = /^LCH-\d{4}-\d{4,}$/.test(pick('n')) ? pick('n') : 'The booking';
   const today = manilaDay();
   const db = getDb();
   const [list, products] = await Promise.all([listBookings(db, filters), listProducts(db)]);
-  const link = (patch) => `/app/bookings?${new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, v]) => v))}`;
+  const link = (patch) => `/app/bookings?${new URLSearchParams(Object.entries({ ...sp, saved: '', n: '', ...patch }).filter(([, v]) => v))}`;
   const filtered = ['q', 'status', 'service', 'product', 'pickup', 'booked'].some(pick);
 
   return (
@@ -66,6 +76,11 @@ export default async function Bookings({ searchParams }) {
         <Link className="btn y" href="/app/bookings/new">New booking</Link>
       </div>
       <div className="body">
+        {savedId && (
+          <p className="say" role="status">
+            {savedNumber} was saved. <Link href={`/app/bookings/${savedId}`}>Open it</Link> · <Link href={link({})}>Dismiss</Link>
+          </p>
+        )}
         <form role="search">
           <input type="hidden" name="view" value={view} />
           <div className="filters">
@@ -133,11 +148,24 @@ export default async function Bookings({ searchParams }) {
           ))}
           {!list.rows.length && <p>{filtered ? 'No booking matches.' : view === 'upcoming' ? 'No upcoming bookings.' : 'No bookings yet.'}</p>}
         </div>
-        {list.pages > 1 && (
+        {list.total > 0 && (
           <nav className="pager" aria-label="Pages">
-            {list.page > 1 && <Link className="btn ghost" href={link({ page: list.page - 1 })}>Previous</Link>}
-            <span>Page {list.page} of {list.pages}</span>
-            {list.page < list.pages && <Link className="btn ghost" href={link({ page: list.page + 1 })}>Next</Link>}
+            <span className="count">{list.from}–{list.to} of {list.total}</span>
+            {list.pages > 1 && (
+              <span className="pages">
+                {list.page > 1 ? <Link className="btn ghost small" href={link({ page: list.page - 1 })}>Previous</Link> : null}
+                {pageNumbers(list.page, list.pages).map((n, i) => (n === 'gap'
+                  ? <span key={`g${i}`} className="gap">…</span>
+                  : <Link key={n} href={link({ page: n })} className={`num${n === list.page ? ' on' : ''}`} aria-current={n === list.page ? 'page' : undefined}>{n}</Link>))}
+                {list.page < list.pages ? <Link className="btn ghost small" href={link({ page: list.page + 1 })}>Next</Link> : null}
+              </span>
+            )}
+            <span className="per">
+              Show
+              {PAGE_SIZES.map((s) => (
+                <Link key={s} href={link({ per: s === PAGE_SIZES[0] ? '' : s, page: '' })} className={`num${s === list.perPage ? ' on' : ''}`} aria-current={s === list.perPage ? 'true' : undefined}>{s}</Link>
+              ))}
+            </span>
           </nav>
         )}
       </div>
