@@ -16,7 +16,8 @@ import { noticesFor } from './pickup.js';
 import { prepRecordsFor } from './preparation.js';
 import { closeTags } from './slaughterhouse.js';
 
-const PAGE_SIZE = 30;
+/** Bookings per page on the list: 20 unless the person picks more. */
+export const PAGE_SIZES = [20, 50, 100];
 
 async function nextNumber(tx, year) {
   const [row] = await tx.insert(bookingCounters).values({ year, last: 1 })
@@ -160,7 +161,8 @@ const paidSql = () => sql`coalesce((select sum(${payments.amountCentavos}) from 
     where ${payments.bookingId} = ${bookings.id} and ${payments.voidedAt} is null), 0)`.mapWith(Number);
 
 /** Bookings for the list page, newest pickup last unless asked. Totals are worked out in the database. */
-export async function listBookings(db, { q = '', customerId, status, service, productId, pickupDay, bookedOn, upcoming = false, page = 1 } = {}) {
+export async function listBookings(db, { q = '', customerId, status, service, productId, pickupDay, bookedOn, upcoming = false, page = 1, perPage = PAGE_SIZES[0] } = {}) {
+  const size = PAGE_SIZES.includes(perPage) ? perPage : PAGE_SIZES[0];
   const text = q.trim();
   const digits = /[a-z]/i.test(text) ? null : phoneKey(text);
   const like = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
@@ -204,17 +206,18 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
 
   const base = () => db.select({ n: count() }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where);
   const [{ n }] = await base();
-  const pages = Math.max(1, Math.ceil(n / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(n / size));
   const current = Math.min(Math.max(1, page), pages);
   const rows = await db.select({
     id: bookings.id, number: bookings.number, status: bookings.status, pickupAt: bookings.pickupAt, bookedOn: bookings.bookedOn,
     customerId: customers.id, customerName: customers.name, customerPhone: customers.phone, total, paid, what, herd,
   }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where)
     .orderBy(upcoming ? asc(bookings.pickupAt) : desc(bookings.pickupAt), desc(bookings.id))
-    .limit(PAGE_SIZE).offset((current - 1) * PAGE_SIZE);
+    .limit(size).offset((current - 1) * size);
   return {
     rows: rows.map((r) => ({ ...r, herd: typeof r.herd === 'string' ? JSON.parse(r.herd) : r.herd ?? [], balance: r.total - r.paid })),
-    total: n, page: current, pages,
+    total: n, page: current, pages, perPage: size,
+    from: n ? (current - 1) * size + 1 : 0, to: Math.min(current * size, n),
   };
 }
 

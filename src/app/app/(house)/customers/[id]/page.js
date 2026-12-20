@@ -15,7 +15,7 @@ export default async function Customer({ params }) {
   const id = Number((await params).id);
   const customer = Number.isInteger(id) && id > 0 ? await getCustomer(getDb(), id) : null;
   if (!customer) notFound();
-  const theirs = (await listBookings(getDb(), { customerId: customer.id })).rows;
+  const theirs = (await listBookings(getDb(), { customerId: customer.id, perPage: 100 })).rows;
   return (
     <>
       <div className="head"><h1>{customer.name}</h1><p>Customer since {formatDateTime(customer.createdAt)}</p></div>
