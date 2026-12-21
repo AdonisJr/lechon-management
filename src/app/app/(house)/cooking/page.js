@@ -13,7 +13,6 @@ import SlotCard from './SlotCard';
 export const metadata = { title: 'Cooking' };
 
 const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
-const order = { cooking: 0, loading: 1, free: 2 };
 
 export default async function Cooking() {
   await requirePage('cooking.manage');
@@ -41,7 +40,6 @@ export default async function Cooking() {
   const targets = slots.filter((s) => s.active)
     .map((s) => ({ id: s.id, name: s.name, state: s.state, room: s.capacity - s.items.length }));
   const count = (state) => slots.filter((s) => s.state === state).length;
-  const sorted = [...slots].sort((a, b) => order[a.state] - order[b.state]);
 
   return (
     <>
@@ -70,7 +68,7 @@ export default async function Cooking() {
           <section aria-labelledby="slots-h">
             <h2 id="slots-h">Slots</h2>
             <div className="slotgrid">
-              {sorted.map((s) => <SlotCard key={s.id} slot={s} targets={targets} />)}
+              {slots.map((s) => <SlotCard key={s.id} slot={s} targets={targets} />)}
             </div>
           </section>
         )}

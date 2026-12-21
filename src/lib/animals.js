@@ -18,6 +18,9 @@ export const statusLabels = {
   cancelled: 'Cancelled',
 };
 
+/** ORDER or LABOR, with the kilos when booked by weight: "LABOR · 12.5 kg". */
+export const kindOf = (service, kilos) => `${service}${kilos ? ` · ${Number(kilos)} kg` : ''}`;
+
 /** Products that skip the slaughterhouse are kept in storage, such as bellies in the freezer. */
 export const routeFor = (product) => (product.needsSlaughterhouse ? 'slaughterhouse' : 'storage');
 

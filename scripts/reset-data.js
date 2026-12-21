@@ -11,7 +11,7 @@ import { seed } from '../src/server/db/seed.js';
 
 // Order does not matter with CASCADE; listed from the newest records back to customers.
 const BUSINESS = [
-  'pickup_notices', 'cooking_run_items', 'cooking_runs', 'preparation_records', 'slaughterhouse_records',
+  'pickup_photos', 'pickup_notices', 'cooking_run_items', 'cooking_runs', 'preparation_records', 'slaughterhouse_records',
   'payments', 'animal_status_history', 'animals', 'booking_items', 'bookings', 'booking_counters', 'customers', 'activity_logs',
 ];
 const SETUP = ['cooking_slots', 'slaughterhouses', 'packages', 'products', 'payment_methods', 'settings'];

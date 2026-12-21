@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, exists, gte, inArray, lt, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import { sizeOf, statusLabels } from '../../lib/animals.js';
 import { progress, summarize } from '../../lib/bookings.js';
 import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
 import { formatPesos } from '../../lib/money.js';
 import {
-  animalStatusHistory, animals, bookingItems, bookings, customers, payments, pickupNotices, products, users,
+  animalStatusHistory, animals, bookingItems, bookings, customers, payments, pickupNotices, pickupPhotos, products, users,
 } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { setStatus } from './animals.js';
@@ -26,6 +26,28 @@ async function lockBooking(tx, bookingId) {
   return { booking, items, herd };
 }
 
+/** The largest pickup photo kept. Phones shrink photos to about 50–80 KB first, so this leaves room. */
+export const MAX_PHOTO_BYTES = 400 * 1024;
+
+/** A photo from the form, sent as a JPEG data URL: its bytes, or null when none was taken. */
+export function readPhoto(dataUrl) {
+  if (!dataUrl) return null;
+  const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  const image = match ? Buffer.from(match[1], 'base64') : null;
+  if (!image || image.length < 100 || image[0] !== 0xff || image[1] !== 0xd8 || image[2] !== 0xff) {
+    throw new UserError('That photo could not be read. Take it again.');
+  }
+  if (image.length > MAX_PHOTO_BYTES) throw new UserError('That photo is too big. Take it again.');
+  return image;
+}
+
+async function savePhoto(tx, actor, bookingId, animalIds, image) {
+  const [photo] = await tx.insert(pickupPhotos).values({ bookingId, animalIds, image, bytes: image.length, userId: actor.id })
+    .returning({ id: pickupPhotos.id });
+  await audit(tx, { actor, action: 'photo', module: 'pickup', recordId: bookingId, after: { photoId: photo.id, animalIds, bytes: image.length } });
+  return photo.id;
+}
+
 const owedOn = async (tx, booking, items, herd) => {
   const paid = await tx.select().from(payments).where(eq(payments.bookingId, booking.id));
   return summarize({ status: booking.status, items, animals: herd, payments: paid }).balance;
@@ -36,9 +58,10 @@ const owedOn = async (tx, booking, items, herd) => {
  * partially completed, then completed when every animal on it is collected. Releasing while money is owed is allowed
  * (decision D5) but asks to confirm first, and the amount owed is noted in the history.
  */
-export async function release(db, actor, { bookingId, animalIds, collectedBy, notes }, { force = false } = {}) {
+export async function release(db, actor, { bookingId, animalIds, collectedBy, notes, photo }, { force = false } = {}) {
   const ids = [...new Set(animalIds)];
   if (!ids.length) throw new UserError('Pick at least one animal to release.');
+  const image = readPhoto(photo); // optional: whoever collected
   return db.transaction(async (tx) => {
     const { booking, items, herd } = await lockBooking(tx, bookingId);
     const picked = ids.map((id) => herd.find((a) => a.id === id));
@@ -61,7 +84,8 @@ export async function release(db, actor, { bookingId, animalIds, collectedBy, no
     const status = progress(after);
     await tx.update(bookings).set({ status }).where(eq(bookings.id, booking.id));
     await audit(tx, { actor, action: 'release', module: 'pickup', recordId: booking.id, after: { animalIds: ids, collectedBy, owed, status } });
-    return { count: picked.length, status, owed };
+    const photoId = image ? await savePhoto(tx, actor, booking.id, ids, image) : null;
+    return { count: picked.length, status, owed, photoId };
   });
 }
 
@@ -80,6 +104,53 @@ export async function undoRelease(db, actor, animalId) {
     await audit(tx, { actor, action: 'undo_release', module: 'pickup', recordId: booking.id, after: { animalId, status } });
     return { status };
   });
+}
+
+/** A photo of whoever collected, taken after the release (forgotten at the counter, or a second one). */
+export async function addPhoto(db, actor, { bookingId, animalIds, photo }) {
+  const image = readPhoto(photo);
+  if (!image) throw new UserError('Take a photo first.');
+  const ids = [...new Set(animalIds)];
+  if (!ids.length) throw new UserError('Pick the animal the photo is for.');
+  return db.transaction(async (tx) => {
+    const { booking, herd } = await lockBooking(tx, bookingId);
+    for (const id of ids) {
+      const animal = herd.find((a) => a.id === id);
+      if (!animal) throw new UserError('That animal is not on this booking. Refresh the page.');
+      if (animal.status !== 'collected') throw new UserError(`${animal.code} is not collected yet. Add the photo when you release it.`);
+    }
+    return savePhoto(tx, actor, booking.id, ids, image);
+  });
+}
+
+/** Take away a photo taken by mistake. The image is deleted; who removed it and when are kept. */
+export async function removePhoto(db, actor, photoId) {
+  return db.transaction(async (tx) => {
+    const [photo] = await tx.select({ id: pickupPhotos.id, bookingId: pickupPhotos.bookingId, animalIds: pickupPhotos.animalIds, removedAt: pickupPhotos.removedAt })
+      .from(pickupPhotos).where(eq(pickupPhotos.id, photoId)).for('update');
+    if (!photo || photo.removedAt) throw new UserError('That photo is already removed.');
+    await tx.update(pickupPhotos).set({ image: Buffer.alloc(0), bytes: 0, removedAt: new Date(), removedBy: actor.id }).where(eq(pickupPhotos.id, photoId));
+    await audit(tx, { actor, action: 'remove_photo', module: 'pickup', recordId: photo.bookingId, before: photo });
+    return photo;
+  });
+}
+
+/** Pickup photos of bookings, oldest first, without the images: who took each and which animals it shows. */
+export async function photosFor(db, bookingIds) {
+  if (!bookingIds.length) return [];
+  return (await db.select({
+    id: pickupPhotos.id, bookingId: pickupPhotos.bookingId, animalIds: pickupPhotos.animalIds, bytes: pickupPhotos.bytes,
+    createdAt: pickupPhotos.createdAt, by: users.name,
+  }).from(pickupPhotos).innerJoin(users, eq(users.id, pickupPhotos.userId))
+    .where(and(inArray(pickupPhotos.bookingId, bookingIds), isNull(pickupPhotos.removedAt))).orderBy(asc(pickupPhotos.id)))
+    .map((p) => ({ ...p, animalIds: p.animalIds.map(Number) }));
+}
+
+/** The image of a photo still kept, or null. */
+export async function photoImage(db, photoId) {
+  const [row] = await db.select({ image: pickupPhotos.image }).from(pickupPhotos)
+    .where(and(eq(pickupPhotos.id, photoId), isNull(pickupPhotos.removedAt)));
+  return row?.image?.length ? row.image : null;
 }
 
 /** Record that the customer was told their order is ready (a call, text, chat or in person). */
@@ -130,7 +201,7 @@ export async function pickupQueue(db) {
   const ids = [...new Set([...due.map((d) => d.id), ...handed.map((h) => h.bookingId)])];
   if (!ids.length) return { today, ready: [], waiting: [], collected: [] };
 
-  const [heads, items, herd, paid, notices] = await Promise.all([
+  const [heads, items, herd, paid, notices, photos] = await Promise.all([
     db.select({ booking: bookings, customerName: customers.name, customerPhone: customers.phone }).from(bookings)
       .innerJoin(customers, eq(customers.id, bookings.customerId)).where(inArray(bookings.id, ids)),
     db.select({ item: bookingItems, productName: products.name }).from(bookingItems)
@@ -140,6 +211,7 @@ export async function pickupQueue(db) {
       .where(and(inArray(bookingItems.bookingId, ids), ne(animals.status, 'cancelled'))).orderBy(asc(animals.id)),
     db.select().from(payments).where(inArray(payments.bookingId, ids)),
     noticesFor(db, ids),
+    photosFor(db, ids),
   ]);
   const books = heads.map(({ booking, customerName, customerPhone }) => {
     const lines = items.filter((i) => i.item.bookingId === booking.id);
@@ -169,7 +241,8 @@ export async function pickupQueue(db) {
     collected: handed.map((h) => {
       const book = books.find((b) => b.id === h.bookingId);
       const animal = book.animals.find((a) => a.id === h.entry.animalId);
-      return { ...h.entry, by: h.by, booking: { id: book.id, number: book.number, customerName: book.customerName }, animal };
+      const photo = photos.filter((p) => p.bookingId === book.id && p.animalIds.includes(animal.id)).at(-1) ?? null; // the latest
+      return { ...h.entry, by: h.by, booking: { id: book.id, number: book.number, customerName: book.customerName }, animal, photo };
     }),
   };
 }

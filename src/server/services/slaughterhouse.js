@@ -81,7 +81,7 @@ export async function board(db, { stage = 'deliver', slaughterhouseId, status, s
     ));
   }
   const rows = await db.select({
-    animal: animals, service: bookingItems.service, quantity: bookingItems.quantity, productName: products.name,
+    animal: animals, service: bookingItems.service, kilos: bookingItems.kilos, quantity: bookingItems.quantity, productName: products.name,
     bookingId: bookings.id, number: bookings.number, pickupAt: bookings.pickupAt,
     customerName: customers.name, customerPhone: customers.phone,
     record: slaughterhouseRecords, slaughterhouseName: slaughterhouses.name,

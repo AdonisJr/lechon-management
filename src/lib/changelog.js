@@ -5,6 +5,17 @@
 
 export const changelog = [
   {
+    version: '1.1.0',
+    date: '2026-12-21',
+    title: 'Photo at pickup, and kilos on every list',
+    changes: [
+      'When releasing animals on the Pickup page, you can take a photo of whoever collects them, to keep track of who picked up. It is optional and works whether or not the booking is paid.',
+      'A photo can also be added later from Collected today. The booking page shows each animal\'s photos; tap one to see it full size, or remove a wrong one.',
+      'Every list that shows animals now says ORDER or LABOR, with the kilos when booked by weight, for example "LABOR · 12.5 kg". This includes Today, Bookings, customers, Slaughterhouse, Cooking and Pickup.',
+      'Cooking slots stay in the same place on the board instead of moving around when they start or finish.',
+    ],
+  },
+  {
     version: '1.0.2',
     date: '2026-12-20',
     title: 'Bookings list in pages',

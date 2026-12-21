@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isUntouched } from '@/lib/animals';
+import { isUntouched, kindOf } from '@/lib/animals';
 import { manilaDay, manilaTime } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { getDb } from '@/server/db/client';
@@ -68,7 +68,7 @@ export default async function EditBooking({ params }) {
           {activeCount > 1 && removable.length ? removable.map((a) => (
             <Form key={a.id} action={cancelAnimalAction} submit={`Remove ${a.code}`} danger confirm={`Remove ${a.code} (${a.productName}) from this booking?`} className="item" >
               <input type="hidden" name="id" value={a.id} />
-              <b>{a.code} · {a.productName}{a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}</b>
+              <b>{a.code} · {a.productName}{a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''} · {kindOf(a.service, a.kilos)}</b>
               <label htmlFor={`r${a.id}`}>Reason</label>
               <input id={`r${a.id}`} name="reason" required maxLength={300} placeholder="Customer wants one fewer" />
             </Form>
