@@ -5,6 +5,16 @@
 
 export const changelog = [
   {
+    version: '1.2.0',
+    date: '2026-12-21',
+    title: 'One line per animal, and a Front desk role',
+    changes: [
+      'Bookings no longer have a quantity: each line is one animal or item with its own kilos, price and ORDER or LABOR. Tap Copy on a line to add another one just like it.',
+      'The booking page shows the animal code on each line. Receipts and summaries still count alike items together, for example "3 × Chicken ORDER".',
+      'New Front desk role for people who take bookings: they see Today, Bookings, Customers and Payments, and can take deposits and payments. Admins choose each person\'s role on the Users page.',
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-12-21',
     title: 'Photo at pickup, and kilos on every list',
