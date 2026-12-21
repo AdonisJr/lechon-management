@@ -7,8 +7,9 @@ import { getDb } from '@/server/db/client';
 import { pickupQueue } from '@/server/services/pickup';
 import { listPaymentMethods } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
-import { undoReleaseAction } from '../../actions';
+import { addPhotoAction, undoReleaseAction } from '../../actions';
 import Form from '../../Form';
+import PhotoField from '../../PhotoField';
 import ReleaseCard from './ReleaseCard';
 
 export const metadata = { title: 'Pickup' };
@@ -68,9 +69,23 @@ export default async function Pickup() {
             <ul className="collected">
               {collected.map((c) => (
                 <li key={c.id}>
+                  {c.photo && (
+                    <a className="thumb" href={`/app/photos/${c.photo.id}`} target="_blank" rel="noopener" title="Open the photo">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/app/photos/${c.photo.id}`} alt={`Who collected ${c.animal.code}`} loading="lazy" />
+                    </a>
+                  )}
                   <span>
                     <span className="tag">{c.animal.code}</span> {c.animal.productName} · {kindOf(c.animal.service, c.animal.kilos)} · <Link href={`/app/bookings/${c.booking.id}`}>{c.booking.customerName}</Link>
                     <span className="muted small"><br />{formatTime(c.createdAt)}{c.by ? ` by ${c.by}` : ''}{c.remarks && c.remarks !== 'Collected' ? ` · ${c.remarks}` : ''}</span>
+                    <details className="more photo">
+                      <summary>{c.photo ? 'Another photo' : 'Add photo'}</summary>
+                      <Form action={addPhotoAction} submit="Save photo" className="moveform" reset>
+                        <input type="hidden" name="bookingId" value={c.booking.id} />
+                        <input type="hidden" name="animalIds" value={JSON.stringify([c.animal.id])} />
+                        <PhotoField />
+                      </Form>
+                    </details>
                   </span>
                   <Form action={undoReleaseAction} confirm={`Undo the release of ${c.animal.code}? It goes back to ready for pickup.`}>
                     <input type="hidden" name="id" value={c.animal.id} />

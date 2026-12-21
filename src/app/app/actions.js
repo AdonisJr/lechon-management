@@ -249,8 +249,16 @@ export const undoReadyAction = async (fd) => run('cooking.manage', async (db, us
   return { message: 'Back to preparing for pickup.' };
 });
 export const releaseAction = async (fd) => run('pickup.manage', async (db, user) => {
-  const { count, status } = await pickup.release(db, user, read(fd, 'release'), { force: fd.get('force') === '1' });
-  return { message: `Released ${count}.${status === 'completed' ? ' Booking completed.' : ''}` };
+  const { count, status, photoId } = await pickup.release(db, user, read(fd, 'release'), { force: fd.get('force') === '1' });
+  return { message: `Released ${count}.${photoId ? ' Photo saved.' : ''}${status === 'completed' ? ' Booking completed.' : ''}` };
+});
+export const addPhotoAction = async (fd) => run('pickup.manage', async (db, user) => {
+  await pickup.addPhoto(db, user, read(fd, 'photo'));
+  return { message: 'Photo saved.' };
+});
+export const removePhotoAction = async (fd) => run('pickup.manage', async (db, user) => {
+  await pickup.removePhoto(db, user, readId(fd.get('id')));
+  return { message: 'Photo removed.' };
 });
 export const undoReleaseAction = async (fd) => run('pickup.manage', async (db, user) => {
   await pickup.undoRelease(db, user, readId(fd.get('id')));

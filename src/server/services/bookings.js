@@ -12,7 +12,7 @@ import { leaveSlots, runsFor } from './cooking.js';
 import { audit } from './audit.js';
 import { phoneKey, saveCustomer } from './customers.js';
 import { addPayment } from './payments.js';
-import { noticesFor } from './pickup.js';
+import { noticesFor, photosFor } from './pickup.js';
 import { prepRecordsFor } from './preparation.js';
 import { closeTags } from './slaughterhouse.js';
 
@@ -119,7 +119,7 @@ export async function getBooking(db, id) {
       .innerJoin(slaughterhouses, eq(slaughterhouses.id, slaughterhouseRecords.slaughterhouseId))
       .where(and(inArray(slaughterhouseRecords.animalId, herdIds), isNull(slaughterhouseRecords.voidedAt)))
     : [];
-  const [preps, runs, notices] = await Promise.all([prepRecordsFor(db, herdIds), runsFor(db, herdIds), noticesFor(db, [id])]);
+  const [preps, runs, notices, photos] = await Promise.all([prepRecordsFor(db, herdIds), runsFor(db, herdIds), noticesFor(db, [id]), photosFor(db, [id])]);
   const history = herdIds.length
     ? await db.select({ entry: animalStatusHistory, by: users.name }).from(animalStatusHistory)
       .leftJoin(users, eq(users.id, animalStatusHistory.userId))
@@ -144,6 +144,7 @@ export async function getBooking(db, id) {
         trip: trip ? { ...trip.trip, slaughterhouse: trip.house } : null,
         prep: prep ? { ...prep.record, staffName: prep.staffName, finishedByName: prep.finishedByName } : null,
         cooking: runs.filter((r) => r.animalId === a.id), // every slot it has been in, oldest first
+        photos: photos.filter((p) => p.animalIds.includes(a.id)), // of whoever collected it
         history: history.filter((h) => h.entry.animalId === a.id).map((h) => ({ ...h.entry, by: h.by })),
       };
     }),

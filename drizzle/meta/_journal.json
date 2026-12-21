@@ -92,6 +92,13 @@
       "when": 1797524382921,
       "tag": "0012_pickup",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797811727876,
+      "tag": "0013_pickup_photos",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,8 @@ const box = z.preprocess((v) => v === 'on' || v === 'true', z.boolean());
 const id = z.coerce.number().int().positive();
 // A choice that may be left empty, or left off the form entirely.
 const optionalId = z.preprocess((v) => v ?? '', z.union([id, z.literal('')])).transform((v) => v || null);
+// A pickup photo as a JPEG data URL from the camera field; the service checks it is really a JPEG.
+const photo = z.preprocess(blank, z.string().max(600_000, 'That photo is too big. Take it again.')).transform((v) => v || null);
 const email = z.string().trim().toLowerCase().email('Enter a valid email.');
 const pesos = (label) => z.union([z.string(), z.number()]).transform((v, c) => {
   const n = parsePesos(String(v));
@@ -112,6 +114,12 @@ const schemas = {
     animalIds: json(z.array(id).min(1, 'Pick at least one animal to release.').max(50, 'Pick fewer animals.')),
     collectedBy: optional('Collected by', 80),
     notes: optional('Note', 300),
+    photo,
+  }),
+  photo: z.object({
+    bookingId: id,
+    animalIds: json(z.array(id).min(1, 'Pick the animal the photo is for.').max(50, 'Pick fewer animals.')),
+    photo,
   }),
   notice: z.object({
     bookingId: id,

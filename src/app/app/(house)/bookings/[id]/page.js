@@ -7,7 +7,7 @@ import { can } from '@/lib/permissions';
 import { getDb } from '@/server/db/client';
 import { listPaymentMethods } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
-import { cancelBookingAction, recordPaymentAction } from '../../../actions';
+import { cancelBookingAction, recordPaymentAction, removePhotoAction } from '../../../actions';
 import Form from '../../../Form';
 import { loadBooking } from './load';
 
@@ -21,6 +21,7 @@ export default async function Booking({ params }) {
   const { total, paid, balance, payment } = b.summary;
   const open = b.status !== 'cancelled';
   const active = b.animals.filter((a) => a.status !== 'cancelled').length;
+  const canPickup = can(user, 'pickup.manage');
 
   return (
     <>
@@ -79,6 +80,27 @@ export default async function Booking({ params }) {
                       {item.finishedAt && <>Cooked in <b className="ink">{slotName}</b> · {formatDateTime(item.startedAt)} to {formatDateTime(item.finishedAt)} ({formatDuration(item.finishedAt - item.startedAt)})</>}
                     </p>
                   ))}
+                  {a.photos.length > 0 && (
+                    <div className="photos" aria-label={`Who collected ${a.code}`}>
+                      {a.photos.map((p) => (
+                        <figure key={p.id}>
+                          <a href={`/app/photos/${p.id}`} target="_blank" rel="noopener" title="Open the photo">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/app/photos/${p.id}`} alt={`Who collected ${a.code}`} loading="lazy" />
+                          </a>
+                          <figcaption className="muted small">
+                            {formatDateTime(p.createdAt)} · {p.by}
+                            {canPickup && (
+                              <Form action={removePhotoAction} confirm="Remove this photo? It cannot be brought back.">
+                                <input type="hidden" name="id" value={p.id} />
+                                <button className="linkbtn small">Remove</button>
+                              </Form>
+                            )}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  )}
                   {a.history.length > 1 && (
                     <details className="more">
                       <summary>History</summary>

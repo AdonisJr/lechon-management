@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean, check, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex,
+  boolean, check, customType, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 // Conventions: money is whole centavos, times are timestamptz, calendar days are
@@ -329,3 +329,19 @@ export const pickupNotices = pgTable('pickup_notices', {
   userId: integer().notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [index('pickup_notices_booking_idx').on(t.bookingId)]);
+
+// Pickup photos: an optional picture of whoever collected, taken at the counter to track who picked up.
+// The phone shrinks each one to a small JPEG first; it is kept here because the app has no file storage.
+// Lists never select image: only the photo route reads it.
+const bytea = customType({ dataType: () => 'bytea', fromDriver: (v) => Buffer.from(v) });
+export const pickupPhotos = pgTable('pickup_photos', {
+  id: id(),
+  bookingId: integer().notNull().references(() => bookings.id),
+  animalIds: integer().array().notNull(), // the animals released with it
+  image: bytea().notNull(),
+  bytes: integer().notNull(),
+  userId: integer().notNull().references(() => users.id),
+  createdAt: createdAt(),
+  removedAt: time(), // taken by mistake; the image is cleared
+  removedBy: integer().references(() => users.id),
+}, (t) => [index('pickup_photos_booking_idx').on(t.bookingId)]);
