@@ -435,3 +435,5 @@ details.earlier input{max-width:220px}
 .loading .body{display:grid;gap:16px}
 @keyframes sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
 @media (prefers-reduced-motion:reduce){.loading .sk{animation:none}}
+/* Users: what each role sees, under the role choice */
+.rolehelp{margin:6px 0 0;padding-left:18px;display:grid;gap:2px}

@@ -1,3 +1,4 @@
+import { roleLabel } from '@/lib/permissions';
 import { requirePage } from '@/server/session';
 import { changeOwnPasswordAction } from '../../actions';
 import Form from '../../Form';
@@ -8,7 +9,7 @@ export default async function Account() {
   const user = await requirePage();
   return (
     <>
-      <div className="head"><h1>{user.name}</h1><p>{user.email}, {user.role === 'admin' ? 'admin' : 'staff'}</p></div>
+      <div className="head"><h1>{user.name}</h1><p>{user.email}, {roleLabel(user.role).toLowerCase()}</p></div>
       <div className="body">
         <section className="narrow">
           <h2>Change your password</h2>

@@ -10,7 +10,7 @@ const time = () => timestamp({ withTimezone: true });
 const createdAt = () => time().notNull().defaultNow();
 const updatedAt = () => time().notNull().defaultNow().$onUpdate(() => new Date());
 
-export const roleEnum = pgEnum('role', ['admin', 'staff']);
+export const roleEnum = pgEnum('role', ['admin', 'staff', 'front_desk']); // front_desk: bookings, customers and payments only
 export const serviceEnum = pgEnum('service_type', ['ORDER', 'LABOR']);
 export const bookingStatusEnum = pgEnum('booking_status', ['open', 'partially_completed', 'completed', 'cancelled']);
 export const animalRouteEnum = pgEnum('animal_route', ['slaughterhouse', 'storage']);

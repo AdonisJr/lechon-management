@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isDay, isTime } from '../lib/manila.js';
 import { parsePesos } from '../lib/money.js';
+import { roles } from '../lib/permissions.js';
 
 // Form fields arrive as text. These turn them into checked values, with messages people can act on.
 // A field left off the form arrives as undefined: treat it as blank.
@@ -132,8 +133,8 @@ const schemas = {
     notes: optional('Note', 300),
   }),
   paymentMethod: z.object({ name: text('Name', 40) }),
-  newUser: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), password }),
-  user: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), active: box }),
+  newUser: z.object({ name: text('Name', 80), email, role: z.enum(Object.keys(roles), { message: 'Pick a role.' }), password }),
+  user: z.object({ name: text('Name', 80), email, role: z.enum(Object.keys(roles), { message: 'Pick a role.' }), active: box }),
   newPassword: z.object({ password }),
   booking: z.object({
     ...pickup,
