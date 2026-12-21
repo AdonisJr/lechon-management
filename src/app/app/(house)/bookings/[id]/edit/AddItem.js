@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { addItemAction } from '../../../../actions';
 import ItemFields from '../../ItemFields';
 
-const blank = () => ({ key: Date.now(), productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', quantity: 1, notes: '' });
+const blank = () => ({ key: Date.now(), productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', notes: '' });
 
 export default function AddItem({ bookingId, products }) {
   const router = useRouter();

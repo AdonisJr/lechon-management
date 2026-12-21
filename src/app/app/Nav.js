@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { logOutAction } from './actions';
 import { version } from '@/lib/changelog';
+import { roleLabel } from '@/lib/permissions';
 import Brand from './Brand';
 import Icon from './Icon';
 
@@ -32,7 +33,7 @@ export default function Nav({ items, user }) {
             {!i.ready && <span className="later">Soon<span className="sr-only">, not built yet</span></span>}
           </Link>
         ))}
-        <div className="me"><b>{user.name}</b>{user.role === 'admin' ? 'Admin' : 'Staff'}</div>
+        <div className="me"><b>{user.name}</b>{roleLabel(user.role)}</div>
         <Link href="/app/account" aria-current={path === '/app/account' ? 'page' : undefined}><Icon name="account" />Account</Link>
         <form action={logOutAction}><button><Icon name="logout" />Log out</button></form>
         <Link href="/app/whats-new" className="version" aria-current={path === '/app/whats-new' ? 'page' : undefined}>Version {version} · What&rsquo;s new</Link>

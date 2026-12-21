@@ -9,6 +9,20 @@ import { loadBooking } from '../load';
 
 export const metadata = { title: 'Receipt' };
 
+/** Receipt rows: lines alike (product, service, kilos and price) counted together; removed animals left out. */
+function lines(b) {
+  const rows = [];
+  for (const i of b.items) {
+    const n = b.animals.filter((a) => a.bookingItemId === i.id && a.status !== 'cancelled').length;
+    if (!n) continue;
+    const key = [i.productName, i.service, i.kilos ?? '', i.unitPriceCentavos].join('|');
+    const row = rows.find((r) => r.key === key);
+    if (row) row.n += n;
+    else rows.push({ key, productName: i.productName, service: i.service, kilos: i.kilos, price: i.unitPriceCentavos, n });
+  }
+  return rows;
+}
+
 export default async function Receipt({ params }) {
   await requirePage('bookings.manage');
   const [b, settings] = await Promise.all([loadBooking(params), getSettings(getDb())]);
@@ -33,15 +47,12 @@ export default async function Receipt({ params }) {
           <table>
             <thead><tr><th>Item</th><th className="r">Qty</th><th className="r">Amount</th></tr></thead>
             <tbody>
-              {b.items.map((i) => {
-                const n = b.animals.filter((a) => a.bookingItemId === i.id && a.status !== 'cancelled').length;
-                return n ? (
-                  <tr key={i.id}>
-                    <td>{i.productName}, {i.service}{i.kilos ? `, ${i.kilos} kg` : ''}<br /><span className="muted">{formatPesos(i.unitPriceCentavos)} each</span></td>
-                    <td className="r">{n}</td><td className="r">{formatPesos(i.unitPriceCentavos * n)}</td>
-                  </tr>
-                ) : null;
-              })}
+              {lines(b).map((l) => (
+                <tr key={l.key}>
+                  <td>{l.productName}, {l.service}{l.kilos ? `, ${Number(l.kilos)} kg` : ''}<br /><span className="muted">{formatPesos(l.price)} each</span></td>
+                  <td className="r">{l.n}</td><td className="r">{formatPesos(l.price * l.n)}</td>
+                </tr>
+              ))}
             </tbody>
             <tfoot>
               <tr><th>Total</th><td><br /></td><th className="r">{formatPesos(total)}</th></tr>

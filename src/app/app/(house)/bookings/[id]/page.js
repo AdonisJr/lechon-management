@@ -123,10 +123,11 @@ export default async function Booking({ params }) {
             <h2>What was booked</h2>
             <div className="scroll">
               <table>
-                <thead><tr><th>Item</th><th className="r">Qty</th><th className="r">Each</th><th className="r">Amount</th></tr></thead>
+                <thead><tr><th>Item</th><th>Animal</th><th className="r">Amount</th></tr></thead>
                 <tbody>
                   {b.items.map((i) => {
-                    const count = b.animals.filter((a) => a.bookingItemId === i.id && a.status !== 'cancelled').length;
+                    const herd = b.animals.filter((a) => a.bookingItemId === i.id);
+                    const count = herd.filter((a) => a.status !== 'cancelled').length;
                     return (
                       <tr key={i.id}>
                         <td>
@@ -134,9 +135,8 @@ export default async function Booking({ params }) {
                           {i.listPriceCentavos != null && i.listPriceCentavos !== i.unitPriceCentavos && <><br /><span className="muted">Package price {formatPesos(i.listPriceCentavos)}, adjusted</span></>}
                           {i.notes && <><br /><span className="muted">{i.notes}</span></>}
                         </td>
-                        <td className="r">{count}{count !== i.quantity && <span className="muted"> of {i.quantity}</span>}</td>
-                        <td className="r">{formatPesos(i.unitPriceCentavos)}</td>
-                        <td className="r">{formatPesos(i.unitPriceCentavos * count)}</td>
+                        <td>{herd.map((a) => <span key={a.id} className={`tag${a.status === 'cancelled' ? ' off' : ''}`} title={a.status === 'cancelled' ? 'Removed' : undefined}>{a.code}</span>)}</td>
+                        <td className="r">{formatPesos(i.unitPriceCentavos * count)}{count > 1 && <><br /><span className="muted small">{count} × {formatPesos(i.unitPriceCentavos)}</span></>}{!count && <><br /><span className="muted small">Removed</span></>}</td>
                       </tr>
                     );
                   })}

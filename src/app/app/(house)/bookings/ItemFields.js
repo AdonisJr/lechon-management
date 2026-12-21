@@ -3,8 +3,11 @@
 import { choosePackages, packageLabel } from '@/lib/catalog';
 import { formatPesos, pesosInput } from '@/lib/money';
 
-/** One booking line: product, ORDER or LABOR, package, quantity, kilos and price. Controlled by its parent. */
-export default function ItemFields({ item, index, products, onChange, onRemove }) {
+/**
+ * One booking line: one animal or item, with its product, ORDER or LABOR, package, kilos and price.
+ * Controlled by its parent. Copy adds another line just like it, for several of the same.
+ */
+export default function ItemFields({ item, index, products, onChange, onRemove, onCopy }) {
   const product = products.find((p) => p.id === Number(item.productId));
   const offers = choosePackages(product, item.service);
   const key = `i${item.key}`;
@@ -29,7 +32,10 @@ export default function ItemFields({ item, index, products, onChange, onRemove }
       <legend className="sr-only">Item {index + 1}</legend>
       <div className="row">
         <b>Item {index + 1}</b>
-        {onRemove && <button type="button" className="btn ghost" onClick={onRemove}>Remove</button>}
+        <span className="itemacts">
+          {onCopy && item.productId && <button type="button" className="btn ghost small" onClick={onCopy}>Copy</button>}
+          {onRemove && <button type="button" className="btn ghost small" onClick={onRemove}>Remove</button>}
+        </span>
       </div>
       <label htmlFor={`${key}-product`}>Product</label>
       <select id={`${key}-product`} value={item.productId} onChange={(e) => pick({ productId: e.target.value })} required>
@@ -56,20 +62,11 @@ export default function ItemFields({ item, index, products, onChange, onRemove }
       )}
       <div className="grid2">
         <div>
-          <label htmlFor={`${key}-qty`}>How many</label>
-          <div className="stepper">
-            <button type="button" aria-label="One fewer" onClick={() => onChange({ ...item, quantity: Math.max(1, item.quantity - 1) })}>−</button>
-            <input id={`${key}-qty`} inputMode="numeric" value={item.quantity}
-              onChange={(e) => onChange({ ...item, quantity: Math.min(50, Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1)) })} />
-            <button type="button" aria-label="One more" onClick={() => onChange({ ...item, quantity: Math.min(50, item.quantity + 1) })}>+</button>
-          </div>
-        </div>
-        <div>
           <label htmlFor={`${key}-kilos`}>Kilos</label>
           <input id={`${key}-kilos`} inputMode="decimal" value={item.kilos} placeholder="Optional" onChange={(e) => onChange({ ...item, kilos: e.target.value })} />
         </div>
         <div>
-          <label htmlFor={`${key}-price`}>Price each, ₱</label>
+          <label htmlFor={`${key}-price`}>Price, ₱</label>
           <input id={`${key}-price`} inputMode="decimal" value={item.price} required onChange={(e) => onChange({ ...item, price: e.target.value, packageId: item.packageId })} />
         </div>
       </div>

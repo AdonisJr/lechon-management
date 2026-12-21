@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isDay, isTime } from '../lib/manila.js';
 import { parsePesos } from '../lib/money.js';
+import { roles } from '../lib/permissions.js';
 
 // Form fields arrive as text. These turn them into checked values, with messages people can act on.
 // A field left off the form arrives as undefined: treat it as blank.
@@ -37,7 +38,6 @@ const item = z.object({
   packageId: z.union([id, z.literal(''), z.null()]).transform((v) => v || null),
   kilos,
   price: pesos('each price'),
-  quantity: z.coerce.number().int('Quantity must be a whole number.').min(1, 'Quantity must be at least 1.').max(50, 'Book at most 50 of one item.'),
   notes: optional('Item notes', 300),
 }).transform(({ price, ...rest }) => ({ ...rest, priceCentavos: price }));
 const json = (schema) => z.string().transform((v, c) => {
@@ -133,15 +133,15 @@ const schemas = {
     notes: optional('Note', 300),
   }),
   paymentMethod: z.object({ name: text('Name', 40) }),
-  newUser: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), password }),
-  user: z.object({ name: text('Name', 80), email, role: z.enum(['admin', 'staff']), active: box }),
+  newUser: z.object({ name: text('Name', 80), email, role: z.enum(Object.keys(roles), { message: 'Pick a role.' }), password }),
+  user: z.object({ name: text('Name', 80), email, role: z.enum(Object.keys(roles), { message: 'Pick a role.' }), active: box }),
   newPassword: z.object({ password }),
   booking: z.object({
     ...pickup,
     customerId: optionalId,
     customerName: optional('Customer name', 100),
     customerPhone: optional('Phone', 40),
-    items: json(z.array(item).min(1, 'Add at least one item.').max(20, 'A booking can have at most 20 lines.')),
+    items: json(z.array(item).min(1, 'Add at least one item.').max(50, 'A booking can have at most 50 items.')),
     deposit: z.string().trim().transform((v, c) => {
       if (!v) return 0;
       const n = parsePesos(v);

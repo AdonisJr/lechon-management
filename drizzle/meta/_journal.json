@@ -99,6 +99,13 @@
       "when": 1797811727876,
       "tag": "0013_pickup_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797819384120,
+      "tag": "0014_front_desk_role",
+      "breakpoints": true
     }
   ]
 }
