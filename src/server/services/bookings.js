@@ -140,7 +140,7 @@ export async function getBooking(db, id) {
       const trip = trips.find((t) => t.trip.animalId === a.id);
       const prep = preps.find((p) => p.record.animalId === a.id);
       return {
-        ...a, productName, service: item.service, quantity: item.quantity,
+        ...a, productName, service: item.service, kilos: item.kilos, quantity: item.quantity,
         trip: trip ? { ...trip.trip, slaughterhouse: trip.house } : null,
         prep: prep ? { ...prep.record, staffName: prep.staffName, finishedByName: prep.finishedByName } : null,
         cooking: runs.filter((r) => r.animalId === a.id), // every slot it has been in, oldest first
@@ -187,8 +187,8 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
   const total = totalSql();
   const paid = paidSql();
   // Counts what is still booked; a cancelled booking shows what it was.
-  const what = sql`(select string_agg(x.n || ' × ' || x.name || ' ' || x.service, ', ' order by x.id) from (
-      select ${bookingItems.id} as id, ${products.name} as name, ${bookingItems.service} as service,
+  const what = sql`(select string_agg(x.n || ' × ' || x.name || ' ' || x.service || coalesce(' · ' || trim_scale(x.kilos)::text || ' kg', ''), ', ' order by x.id) from (
+      select ${bookingItems.id} as id, ${products.name} as name, ${bookingItems.service} as service, ${bookingItems.kilos} as kilos,
         case when ${bookings.status} = 'cancelled' then ${bookingItems.quantity}
           else (select count(*) from ${animals} where ${animals.bookingItemId} = ${bookingItems.id} and ${animals.status} <> 'cancelled') end as n
       from ${bookingItems} join ${products} on ${products.id} = ${bookingItems.productId} where ${bookingItems.bookingId} = ${bookings.id}
@@ -197,6 +197,7 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
   // Each animal with its code, where it is, and the slaughterhouse tag on it.
   const herd = sql`(select coalesce(json_agg(json_build_object(
         'code', ${animals.code}, 'status', ${animals.status}, 'route', ${animals.route}, 'product', ${products.name},
+        'service', ${bookingItems.service}, 'kilos', ${bookingItems.kilos},
         'tag', ${slaughterhouseRecords.tagNumber}, 'house', ${slaughterhouses.name}) order by ${animals.id}), '[]'::json)
       from ${animals} join ${bookingItems} on ${bookingItems.id} = ${animals.bookingItemId}
       join ${products} on ${products.id} = ${bookingItems.productId}

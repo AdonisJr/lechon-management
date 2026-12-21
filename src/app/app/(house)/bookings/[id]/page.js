@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { responsibility, statusLabels, trail } from '@/lib/animals';
+import { kindOf, responsibility, statusLabels, trail } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
 import { formatDateTime, formatDay, formatDuration } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
@@ -51,7 +51,7 @@ export default async function Booking({ params }) {
                   <div className="row" style={{ justifyContent: 'flex-start' }}>
                     <span className="tag">{a.code}</span>
                     <span style={{ flex: '1 1 220px' }}>
-                      <b>{a.productName}{a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}</b> · {a.service}<br />
+                      <b>{a.productName}{a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}</b> · {kindOf(a.service, a.kilos)}<br />
                       <span className="muted">{a.status === 'cancelled' ? 'Removed from the booking' : `${statusLabels[a.status]}. ${responsibility(a.route, a.service)}.`}</span>
                     </span>
                   </div>

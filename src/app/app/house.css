@@ -309,7 +309,8 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
   .bk .when{grid-column:1/-1;grid-row:2;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
   .bk .herd{grid-row:3}}
 .ani{flex-wrap:wrap;max-width:100%}
-.ani .code,.ani .prod,.ani .mark{flex:none;white-space:nowrap}
+.ani .svc{font-size:11px;font-weight:800;letter-spacing:.03em;color:var(--soft);background:#fff;border:1px solid var(--line2);border-radius:6px;padding:1px 6px}
+.ani .code,.ani .prod,.ani .mark,.ani .svc{flex:none;white-space:nowrap}
 @media(max-width:700px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Preparation board: three tabs stay in one row on phones */
 @media(max-width:700px){.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.three a{justify-content:center;gap:6px;padding:0 6px}}

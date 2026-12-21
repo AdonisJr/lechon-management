@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { statusLabels } from '@/lib/animals';
+import { kindOf, statusLabels } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { can } from '@/lib/permissions';
@@ -29,7 +29,7 @@ export default async function Pickup() {
     balance: b.summary.balance, owed: formatPesos(b.summary.balance), owedInput: pesosInput(Math.max(b.summary.balance, 0)), readyCount: b.readyCount, paid: formatPesos(b.summary.paid), total: formatPesos(b.summary.total), payment: b.summary.payment,
     animals: b.animals.map((a) => ({
       id: a.id, code: a.code, status: a.status, label: statusLabels[a.status],
-      what: [`${a.productName}${a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}`, a.size, a.kilos ? `${a.kilos} kg` : null].filter(Boolean).join(' · '),
+      what: [`${a.productName}${a.quantity > 1 ? `, ${a.unitNumber} of ${a.quantity}` : ''}`, a.size, kindOf(a.service, a.kilos)].filter(Boolean).join(' · '),
     })),
     notices: b.notices.map((n) => ({ id: n.id, label: n.label, at: when(n.createdAt), by: n.by, notes: n.notes })),
   });
@@ -69,7 +69,7 @@ export default async function Pickup() {
               {collected.map((c) => (
                 <li key={c.id}>
                   <span>
-                    <span className="tag">{c.animal.code}</span> {c.animal.productName} · <Link href={`/app/bookings/${c.booking.id}`}>{c.booking.customerName}</Link>
+                    <span className="tag">{c.animal.code}</span> {c.animal.productName} · {kindOf(c.animal.service, c.animal.kilos)} · <Link href={`/app/bookings/${c.booking.id}`}>{c.booking.customerName}</Link>
                     <span className="muted small"><br />{formatTime(c.createdAt)}{c.by ? ` by ${c.by}` : ''}{c.remarks && c.remarks !== 'Collected' ? ` · ${c.remarks}` : ''}</span>
                   </span>
                   <Form action={undoReleaseAction} confirm={`Undo the release of ${c.animal.code}? It goes back to ready for pickup.`}>

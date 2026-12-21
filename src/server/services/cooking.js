@@ -392,7 +392,8 @@ async function itemsFor(db, runIds) {
  * free, loading (animals in, not started) or cooking (with when it started and the longest usual cooking time).
  */
 export async function slotBoard(db) {
-  const slots = await listSlots(db);
+  // In the order the slots were added, so a slot keeps its place when it starts or finishes.
+  const slots = (await db.select().from(cookingSlots)).sort((a, b) => a.id - b.id);
   const runs = await db.select({ run: cookingRuns, startedByName: starter.name }).from(cookingRuns)
     .leftJoin(starter, eq(starter.id, cookingRuns.startedBy))
     .where(and(isNull(cookingRuns.finishedAt), isNull(cookingRuns.voidedAt)));
@@ -455,7 +456,7 @@ export async function runsFor(db, animalIds) {
 export async function pickupBoard(db) {
   const rows = await db.select({
     animalId: animals.id, code: animals.code, status: animals.status, route: animals.route, unitNumber: animals.unitNumber,
-    productName: products.name, kilos: bookingItems.kilos, quantity: bookingItems.quantity,
+    productName: products.name, kilos: bookingItems.kilos, quantity: bookingItems.quantity, service: bookingItems.service,
     bookingId: bookings.id, number: bookings.number, pickupAt: bookings.pickupAt, customerName: customers.name,
   }).from(animals)
     .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))

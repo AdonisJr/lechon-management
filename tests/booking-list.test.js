@@ -32,9 +32,22 @@ test('the list shows 20 a page unless asked for 50 or 100', async () => {
   assert.equal((await listBookings(db, { page: 99 })).page, 3, 'a page past the end shows the last one');
 });
 
+test('each animal on the list says ORDER or LABOR and its kilos', async () => {
+  const b = await createBooking(db, admin, {
+    customer: { id: lito.id }, pickupDay: addDays(today, 1), pickupTime: '08:00',
+    items: [{ productId: belly.id, service: 'LABOR', quantity: 1, kilos: 12.5, priceCentavos: 50000 }],
+  });
+  const row = (await listBookings(db, { q: b.number })).rows[0];
+  assert.deepEqual(row.herd.map((a) => [a.service, Number(a.kilos)]), [['LABOR', 12.5]]);
+  assert.equal(row.what, '1 × Pork belly LABOR · 12.5 kg', 'the summary on Today and the customer page');
+  const plain = (await listBookings(db, { q: made[0].number })).rows[0];
+  assert.deepEqual(plain.herd.map((a) => [a.service, a.kilos]), [['ORDER', null]]);
+  made.push(b);
+});
+
 test('pages do not repeat or skip bookings', async () => {
   const seen = [];
-  for (let page = 1; page <= 3; page += 1) seen.push(...(await listBookings(db, { page })).rows.map((r) => r.id));
-  assert.equal(new Set(seen).size, 45);
+  for (let page = 1; page <= 3; page += 1) seen.push(...(await listBookings(db, { page, perPage: 20 })).rows.map((r) => r.id));
+  assert.equal(new Set(seen).size, made.length);
   assert.deepEqual([...seen].sort((a, b) => a - b), made.map((b) => b.id).sort((a, b) => a - b));
 });

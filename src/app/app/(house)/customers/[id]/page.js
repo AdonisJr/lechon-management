@@ -26,7 +26,7 @@ export default async function Customer({ params }) {
           <div className="list">
             {theirs.map((b) => (
               <Link key={b.id} href={`/app/bookings/${b.id}`}>
-                <span><b>{b.number}</b><br /><span className="muted">Pickup {formatDateTime(b.pickupAt)}{b.status === 'cancelled' ? ', cancelled' : ''}</span></span>
+                <span><b>{b.number}</b><br /><span className="muted">Pickup {formatDateTime(b.pickupAt)}{b.status === 'cancelled' ? ', cancelled' : ''}</span>{b.what && <><br /><span className="small">{b.what}</span></>}</span>
                 <span>{formatPesos(b.total)}</span>
               </Link>
             ))}

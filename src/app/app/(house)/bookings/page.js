@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { kindOf } from '@/lib/animals';
 import { statusLabels } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
 import { formatTime, isDay, manilaDay } from '@/lib/manila';
@@ -139,6 +140,7 @@ export default async function Bookings({ searchParams }) {
                   <span key={a.code} className={`ani ${tone[a.status] ?? 'wait'}`}>
                     <span className="code">{a.code}</span>
                     <span className="prod">{a.product}</span>
+                    <span className="svc">{kindOf(a.service, a.kilos)}</span>
                     {a.tag && <span className="mark" title={a.house ? `Tag at ${a.house}` : 'Slaughterhouse tag'}><Icon name="tag" size={13} />{a.tag}</span>}
                     <span className="st"><span className="dot" />{statusLabels[a.status]}</span>
                   </span>
