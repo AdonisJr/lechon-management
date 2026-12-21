@@ -41,7 +41,7 @@ export default async function Slaughterhouse({ searchParams }) {
     return {
       id: r.animal.id,
       code: r.animal.code,
-      what: `${r.productName}${r.quantity > 1 ? `, ${r.animal.unitNumber} of ${r.quantity}` : ''}`,
+      what: `${r.productName}${r.quantity > 1 ? `, ${r.animal.unitNumber} of ${r.quantity}` : ''}${r.kilos ? ` · ${Number(r.kilos)} kg` : ''}`,
       service: r.service,
       customer: r.customerName,
       phone: r.customerPhone,

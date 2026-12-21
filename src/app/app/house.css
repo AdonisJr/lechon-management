@@ -309,7 +309,8 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
   .bk .when{grid-column:1/-1;grid-row:2;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
   .bk .herd{grid-row:3}}
 .ani{flex-wrap:wrap;max-width:100%}
-.ani .code,.ani .prod,.ani .mark{flex:none;white-space:nowrap}
+.ani .svc{font-size:11px;font-weight:800;letter-spacing:.03em;color:var(--soft);background:#fff;border:1px solid var(--line2);border-radius:6px;padding:1px 6px}
+.ani .code,.ani .prod,.ani .mark,.ani .svc{flex:none;white-space:nowrap}
 @media(max-width:700px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Preparation board: three tabs stay in one row on phones */
 @media(max-width:700px){.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.three a{justify-content:center;gap:6px;padding:0 6px}}
@@ -369,6 +370,22 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
 .collected{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .collected li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .collected form,.collected .actions{margin:0}
+/* Pickup photos: the camera field, and thumbnails that open the full photo */
+.photofield{display:grid;gap:6px;margin-top:8px}
+.photofield .label{font-weight:700;font-size:14px}
+.photobtns,.photopreview{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.photofield .linkbtn,.photos .linkbtn{color:var(--e2);font-weight:700;font-size:13px;min-height:34px}
+.photofield .linkbtn:disabled{opacity:.5;cursor:default}
+.photopreview img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line2)}
+.collected li>span{flex:1 1 auto;min-width:0}
+.collected .thumb{flex:none}
+.collected .thumb img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line2);display:block}
+.collected details.photo>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--e2);padding:4px 0}
+.collected details.photo .moveform{display:grid;gap:6px}
+.photos{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+.photos figure{margin:0;display:grid;gap:4px;justify-items:start}
+.photos img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line2);display:block}
+.photos form,.photos .actions{display:inline;margin:0 0 0 6px}
 @media (max-width:420px){.pickgrid{grid-template-columns:1fr}}
 .btn.small{min-height:34px;padding:0 12px;font-size:13px}
 .slot .acts:empty{display:none}

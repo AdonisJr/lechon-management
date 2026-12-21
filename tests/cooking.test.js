@@ -55,6 +55,7 @@ test('slots are listed in natural order; names are unique', async () => {
   await assert.rejects(saveSlot(db, admin, { name: 'SLOT 1', size: 'large', capacity: 5 }), /already a slot with that name/);
   assert.deepEqual((await listSlots(db)).map((s) => s.name), ['Slot 1', 'Slot 2', 'Slot 10']);
   assert.ok((await slotBoard(db)).every((s) => s.state === 'free'));
+  assert.deepEqual((await slotBoard(db)).map((s) => s.name), ['Slot 2', 'Slot 10', 'Slot 1'], 'the board keeps the order slots were added');
 });
 
 test('a free slot takes 1 to 5 prepared animals, then cooks; nothing more goes in while cooking', async () => {
@@ -289,4 +290,10 @@ test('cooking again in a loading slot waits for the start; taking it out sends i
   assert.deepEqual(await statuses(booking.id), ['cooked']);
   await unload(db, admin, fresh[0].id);
   assert.equal((await slotOf(k1)).state, 'free');
+});
+
+test('slots keep their place on the board whatever they are doing', async () => {
+  const board = await slotBoard(db);
+  assert.ok(new Set(board.map((s) => s.state)).size > 1 || board.length < 2, 'slots in different states');
+  assert.deepEqual(board.map((s) => s.id), [...board.map((s) => s.id)].sort((a, b) => a - b));
 });

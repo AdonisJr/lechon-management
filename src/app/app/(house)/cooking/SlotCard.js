@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { kindOf } from '@/lib/animals';
 import { formatDuration, formatTime, manilaDay } from '@/lib/manila';
 import {
   finishAnimalAction, finishCookingAction, moveAnimalAction, startCookingAction, undoStartAction, unloadAction,
@@ -85,7 +86,7 @@ export default function SlotCard({ slot, targets = [] }) {
                 <div className="row1">
                   <span className="tag">{i.code}</span>
                   <span className="who">
-                    {i.productName}{i.quantity > 1 ? `, ${i.unitNumber} of ${i.quantity}` : ''}{i.size ? ` · ${i.size}` : ''}{i.kilos ? ` · ${i.kilos} kg` : ''}<br />
+                    {i.productName}{i.quantity > 1 ? `, ${i.unitNumber} of ${i.quantity}` : ''}{i.size ? ` · ${i.size}` : ''} · {kindOf(i.service, i.kilos)}<br />
                     <Link href={`/app/bookings/${i.bookingId}`}>{i.customerName}</Link>
                     <span className="muted small"> · pickup {formatTime(i.pickupAt)}{manilaDay(i.pickupAt) === today ? '' : ' (another day)'}</span>
                     {i.again && <span className="pill y again">Cooking again</span>}

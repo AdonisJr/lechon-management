@@ -44,7 +44,7 @@ test('each animal is released on its own; the booking is partially completed, th
   const { id, herd } = await cookedBooking(2);
   await recordPayment(db, admin, id, { amountCentavos: 600000, methodId: cash.id });
   const first = await release(db, admin, { bookingId: id, animalIds: [herd[0]], collectedBy: 'Her sister Liza' });
-  assert.deepEqual(first, { count: 1, status: 'partially_completed', owed: 0 });
+  assert.deepEqual(first, { count: 1, status: 'partially_completed', owed: 0, photoId: null });
   assert.equal(await statusOf(id), 'partially_completed');
   const b = await getBooking(db, id);
   assert.equal(b.animals[0].status, 'collected');

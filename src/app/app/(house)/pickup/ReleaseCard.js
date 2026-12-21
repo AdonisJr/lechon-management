@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { noticeAction, recordPaymentAction, releaseAction } from '../../actions';
 import Form from '../../Form';
+import PhotoField from '../../PhotoField';
 
 const tone = { ready_for_pickup: 'ok', cooked: 'y', cooking: 'hot', collected: 'off' };
 
@@ -77,6 +78,7 @@ export default function ReleaseCard({ book, methods = [], canPay = false }) {
           <input type="hidden" name="animalIds" value={JSON.stringify(picked)} />
           <label htmlFor={`cb${book.id}`}>Collected by</label>
           <input id={`cb${book.id}`} name="collectedBy" maxLength={80} placeholder={`Optional, if not ${book.customerName}`} />
+          <PhotoField />
           <details className="more earlier">
             <summary>Add a note</summary>
             <label htmlFor={`rn${book.id}`}>Note</label>

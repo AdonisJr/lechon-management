@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { kindOf } from '@/lib/animals';
 import { formatDuration, formatTime, manilaDay } from '@/lib/manila';
 
 const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
@@ -22,7 +23,7 @@ export default function RunList({ runs, showSlot = true }) {
               {r.items.map((i, n) => (
                 <span key={i.item.id}>
                   {n > 0 && ', '}
-                  <Link href={`/app/bookings/${i.bookingId}`}>{i.code}</Link> {i.productName}{i.size ? ` (${i.size})` : ''} · {i.customerName}
+                  <Link href={`/app/bookings/${i.bookingId}`}>{i.code}</Link> {i.productName}{i.size ? ` (${i.size})` : ''} {kindOf(i.service, i.kilos)} · {i.customerName}
                   {i.again && <span className="muted"> (cooked again)</span>}
                   {i.movedFrom && <span className="muted"> (from {i.movedFrom})</span>}
                   {i.state === 'moved' && <span className="muted"> · moved to {i.movedTo} at {formatTime(i.item.movedAt)}</span>}

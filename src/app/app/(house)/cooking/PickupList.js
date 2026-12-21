@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { kindOf } from '@/lib/animals';
 import { formatTime, manilaDay } from '@/lib/manila';
 import { cookAgainAction, readyAction, undoReadyAction } from '../../actions';
 import Form from '../../Form';
@@ -39,7 +40,7 @@ export default function PickupList({ rows, targets, status }) {
           <div className="row1">
             <span className="tag">{r.code}</span>
             <span className="who">
-              {r.productName}{r.quantity > 1 ? `, ${r.unitNumber} of ${r.quantity}` : ''}{r.size ? ` · ${r.size}` : ''}{r.kilos ? ` · ${r.kilos} kg` : ''}<br />
+              {r.productName}{r.quantity > 1 ? `, ${r.unitNumber} of ${r.quantity}` : ''}{r.size ? ` · ${r.size}` : ''} · {kindOf(r.service, r.kilos)}<br />
               <Link href={`/app/bookings/${r.bookingId}`}>{r.customerName}</Link>
               <span className="muted small"> · pickup {manilaDay(r.pickupAt) === today ? '' : 'another day, '}{formatTime(r.pickupAt)}</span>
               {r.finishedAt && (
