@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { formatDay, isDay, manilaDay } from '../src/lib/manila.js';
 import { formatPesos, parsePesos } from '../src/lib/money.js';
-import { can } from '../src/lib/permissions.js';
+import { can, roleLabel } from '../src/lib/permissions.js';
+import { menu } from '../src/app/app/menu.js';
+import { read } from '../src/server/forms.js';
 import { activityLogs, customers, sessions, users } from '../src/server/db/schema.js';
 import { seed } from '../src/server/db/seed.js';
 import { logIn, logOut, userForToken } from '../src/server/services/auth.js';
@@ -35,6 +37,25 @@ test('staff are limited to their permissions', () => {
   assert.equal(can({ role: 'staff' }, 'users.manage'), false);
   assert.equal(can({ role: 'admin' }, 'users.manage'), true);
   assert.equal(can(null, 'dashboard.view'), false);
+});
+
+test('front desk sees Today, Bookings, Customers and Payments, and takes money', async () => {
+  const desk = { role: 'front_desk' };
+  for (const p of ['dashboard.view', 'bookings.manage', 'customers.manage', 'payments.record']) assert.equal(can(desk, p), true, p);
+  for (const p of ['slaughterhouse.manage', 'preparation.manage', 'cooking.manage', 'pickup.manage', 'reports.view', 'settings.manage', 'users.manage', 'bookings.cancel']) {
+    assert.equal(can(desk, p), false, p);
+  }
+  assert.deepEqual(menu.filter((i) => !i.permission || can(desk, i.permission)).map((i) => i.label), ['Today', 'Bookings', 'Customers', 'Payments']);
+  assert.equal(can({ role: 'staff' }, 'reports.view'), true, 'staff still see Reports');
+  assert.equal(can({ role: 'someone' }, 'dashboard.view'), false, 'an unknown role sees nothing');
+  assert.equal(roleLabel('front_desk'), 'Front desk');
+  const desker = await createUser(db, admin, { name: 'Joy', email: 'joy@test.com', role: 'front_desk', password: 'password-9' });
+  assert.equal(desker.role, 'front_desk');
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ name: 'Joy', email: 'joy@test.com', role: 'front_desk', active: 'on' })) fd.set(k, v);
+  assert.equal(read(fd, 'user').role, 'front_desk');
+  fd.set('role', 'owner');
+  assert.throws(() => read(fd, 'user'), /Pick a role/);
 });
 
 test('login, session and logout', async () => {

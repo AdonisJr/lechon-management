@@ -46,21 +46,22 @@ async function priceItems(tx, items) {
   });
 }
 
-/** Insert items with one animal record each per quantity, and their first history entry. */
+/**
+ * Insert items, one line per animal, so each has its own kilos, price, ORDER or LABOR, and its first history entry.
+ * A request for several of the same (quantity above 1) is saved as that many separate lines.
+ */
 async function insertItems(tx, actor, bookingId, priced) {
   for (const { item, listPriceCentavos, route } of priced) {
-    const [row] = await tx.insert(bookingItems).values({
-      bookingId, productId: item.productId, service: item.service, packageId: item.packageId ?? null,
-      kilos: item.kilos ?? null, listPriceCentavos, unitPriceCentavos: item.priceCentavos,
-      quantity: item.quantity, notes: item.notes ?? null,
-    }).returning();
     const status = initialStatus(route, item.service);
-    const made = await tx.insert(animals).values(
-      Array.from({ length: item.quantity }, (_, i) => ({ bookingItemId: row.id, unitNumber: i + 1, route, status })),
-    ).returning({ id: animals.id });
-    await tx.insert(animalStatusHistory).values(
-      made.map((a) => ({ animalId: a.id, toStatus: status, userId: actor.id, remarks: 'Booked' })),
-    );
+    for (let n = 0; n < (item.quantity ?? 1); n += 1) {
+      const [row] = await tx.insert(bookingItems).values({
+        bookingId, productId: item.productId, service: item.service, packageId: item.packageId ?? null,
+        kilos: item.kilos ?? null, listPriceCentavos, unitPriceCentavos: item.priceCentavos,
+        quantity: 1, notes: item.notes ?? null,
+      }).returning();
+      const [made] = await tx.insert(animals).values({ bookingItemId: row.id, unitNumber: 1, route, status }).returning({ id: animals.id });
+      await tx.insert(animalStatusHistory).values({ animalId: made.id, toStatus: status, userId: actor.id, remarks: 'Booked' });
+    }
   }
 }
 
@@ -187,13 +188,15 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
   );
   const total = totalSql();
   const paid = paidSql();
-  // Counts what is still booked; a cancelled booking shows what it was.
-  const what = sql`(select string_agg(x.n || ' × ' || x.name || ' ' || x.service || coalesce(' · ' || trim_scale(x.kilos)::text || ' kg', ''), ', ' order by x.id) from (
+  // Counts what is still booked; a cancelled booking shows what it was. Lines alike (product, service, kilos) are counted together.
+  const what = sql`(select string_agg(g.n || ' × ' || g.name || ' ' || g.service || coalesce(' · ' || trim_scale(g.kilos)::text || ' kg', ''), ', ' order by g.first) from (
+      select min(x.id) as first, x.name, x.service, x.kilos, sum(x.n) as n from (
       select ${bookingItems.id} as id, ${products.name} as name, ${bookingItems.service} as service, ${bookingItems.kilos} as kilos,
         case when ${bookings.status} = 'cancelled' then ${bookingItems.quantity}
           else (select count(*) from ${animals} where ${animals.bookingItemId} = ${bookingItems.id} and ${animals.status} <> 'cancelled') end as n
       from ${bookingItems} join ${products} on ${products.id} = ${bookingItems.productId} where ${bookingItems.bookingId} = ${bookings.id}
-    ) x where x.n > 0)`;
+      ) x where x.n > 0 group by x.name, x.service, x.kilos
+    ) g)`;
 
   // Each animal with its code, where it is, and the slaughterhouse tag on it.
   const herd = sql`(select coalesce(json_agg(json_build_object(

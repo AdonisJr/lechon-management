@@ -7,7 +7,7 @@ import { createBookingAction, findCustomersAction } from '../../../actions';
 import ItemFields from '../ItemFields';
 
 let nextKey = 1;
-const blank = () => ({ key: nextKey++, productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', quantity: 1, notes: '' });
+const blank = () => ({ key: nextKey++, productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', notes: '' });
 
 export default function NewBooking({ products, methods, today }) {
   const router = useRouter();
@@ -21,7 +21,7 @@ export default function NewBooking({ products, methods, today }) {
   const [items, setItems] = useState(() => [blank()]);
   const timer = useRef();
 
-  const total = items.reduce((sum, i) => sum + (parsePesos(i.price) ?? 0) * i.quantity, 0);
+  const total = items.reduce((sum, i) => sum + (parsePesos(i.price) ?? 0), 0);
   const unpriced = items.some((i) => i.productId && parsePesos(i.price) === null);
 
   function find(q) {
@@ -90,9 +90,10 @@ export default function NewBooking({ products, methods, today }) {
         {items.map((item, i) => (
           <ItemFields key={item.key} item={item} index={i} products={products}
             onChange={(next) => setItems(items.map((x) => (x.key === item.key ? next : x)))}
-            onRemove={items.length > 1 ? () => setItems(items.filter((x) => x.key !== item.key)) : null} />
+            onRemove={items.length > 1 ? () => setItems(items.filter((x) => x.key !== item.key)) : null}
+            onCopy={items.length < 50 ? () => setItems(items.flatMap((x) => (x.key === item.key ? [x, { ...x, key: nextKey++ }] : [x]))) : null} />
         ))}
-        <button type="button" className="btn ghost" onClick={() => setItems([...items, blank()])}>Add another item</button>
+        <button type="button" className="btn ghost" onClick={() => setItems([...items, blank()])} disabled={items.length >= 50}>Add another item</button>
       </section>
 
       <section>

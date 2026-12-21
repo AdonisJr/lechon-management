@@ -52,16 +52,31 @@ test('a new package price or a deactivated package leaves bookings already made 
   await savePackage(db, admin, { id: pigPackage.id, service: 'ORDER', kilos: 20, priceCentavos: 900000 });
 });
 
-test('three pork bellies make three separately tracked animals', async () => {
+test('three pork bellies make three separately tracked animals, each on its own line', async () => {
   const b = await getBooking(db, (await book([item(belly, { quantity: 3 })])).id);
-  assert.deepEqual(b.animals.map((a) => a.unitNumber), [1, 2, 3]);
+  assert.equal(b.items.length, 3, 'one line per animal, so each can have its own kilos and price');
+  assert.deepEqual(b.items.map((i) => i.quantity), [1, 1, 1]);
+  assert.deepEqual(new Set(b.animals.map((a) => a.bookingItemId)).size, 3);
   assert.equal(new Set(b.animals.map((a) => a.code)).size, 3);
   assert.equal(b.summary.total, 3 * 380000);
 });
 
+test('two pigs on one booking each keep their own kilos, price, service and code', async () => {
+  const b = await getBooking(db, (await book([
+    item(pig, { service: 'ORDER', kilos: 30, priceCentavos: 900000 }),
+    item(pig, { service: 'LABOR', kilos: 45, priceCentavos: 250000 }),
+  ])).id);
+  assert.deepEqual(b.animals.map((a) => [a.service, Number(a.kilos)]), [['ORDER', 30], ['LABOR', 45]]);
+  assert.equal(new Set(b.animals.map((a) => a.code)).size, 2);
+  assert.equal(b.summary.total, 900000 + 250000);
+  await updateItem(db, admin, b.items[1].id, { kilos: 48, priceCentavos: 260000 });
+  const after = await getBooking(db, b.id);
+  assert.deepEqual(after.items.map((i) => [Number(i.kilos), i.unitPriceCentavos]), [[30, 900000], [48, 260000]], 'changing one leaves the other');
+});
+
 test('a pig and bellies go under one booking, each with its own route and history', async () => {
   const b = await getBooking(db, (await book([item(pig, { priceCentavos: 900000 }), item(belly, { quantity: 2 })])).id);
-  assert.equal(b.items.length, 2);
+  assert.equal(b.items.length, 3);
   assert.deepEqual(b.animals.map((a) => [a.route, a.status]), [
     ['slaughterhouse', 'awaiting_delivery'], ['storage', 'in_storage'], ['storage', 'in_storage'],
   ]);
@@ -174,7 +189,7 @@ test('search and filters find bookings', async () => {
   assert.equal((await listBookings(db, { q: all.rows.at(-1).number })).total, 1);
   assert.equal((await listBookings(db, { q: '0917 123' })).total, all.total);
   const labor = await listBookings(db, { service: 'LABOR' });
-  assert.equal(labor.total, 2);
+  assert.equal(labor.total, 3); // includes the two-pigs booking (one ORDER, one LABOR)
   assert.ok(labor.rows.every((r) => r.what.includes('LABOR')));
   assert.equal((await listBookings(db, { pickupDay: '2026-12-24' })).total, all.total);
   assert.equal((await listBookings(db, { pickupDay: '2026-12-25' })).total, 0);

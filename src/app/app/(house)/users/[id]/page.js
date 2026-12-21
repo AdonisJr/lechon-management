@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { roles } from '@/lib/permissions';
 import { getDb } from '@/server/db/client';
 import { getUser } from '@/server/services/users';
 import { requirePage } from '@/server/session';
 import { resetPasswordAction, updateUserAction } from '../../../actions';
 import Form from '../../../Form';
+import RoleHelp from '../RoleHelp';
 
 export default async function UserPage({ params }) {
   const me = await requirePage('users.manage');
@@ -20,7 +22,8 @@ export default async function UserPage({ params }) {
           <label htmlFor="name">Name</label><input id="name" name="name" defaultValue={user.name} required maxLength={80} />
           <label htmlFor="email">Email</label><input id="email" name="email" type="email" defaultValue={user.email} required />
           <label htmlFor="role">Role</label>
-          <select id="role" name="role" defaultValue={user.role}><option value="staff">Staff</option><option value="admin">Admin</option></select>
+          <select id="role" name="role" defaultValue={user.role}>{Object.entries(roles).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}</select>
+          <RoleHelp />
           <label className="check"><input type="checkbox" name="active" defaultChecked={user.active} /> Can log in</label>
           {user.id === me.id && <p className="muted">This is you. You cannot remove your own admin access.</p>}
         </Form>
