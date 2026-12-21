@@ -358,6 +358,10 @@ details.step[open]>summary{background:#fff;color:var(--ink)!important;border:1px
 .pickanimals .pill{flex:none;margin-left:auto}
 .pickanimals li{flex-wrap:wrap}
 .pickanimals .tag{flex:none;white-space:nowrap}
+/* A booking line: Copy and Remove side by side; animal codes on the booked table */
+fieldset.item .itemacts{display:flex;gap:8px}
+.tag.off{background:#9a9a9a;box-shadow:none;text-decoration:line-through}
+td .tag+.tag{margin-left:6px}
 .releaseform{display:grid;gap:6px}
 .releaseform .actions{margin:4px 0 0}
 .pickcard .notices{display:grid;gap:2px;border-top:1px dashed var(--line);padding-top:8px}

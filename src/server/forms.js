@@ -37,7 +37,6 @@ const item = z.object({
   packageId: z.union([id, z.literal(''), z.null()]).transform((v) => v || null),
   kilos,
   price: pesos('each price'),
-  quantity: z.coerce.number().int('Quantity must be a whole number.').min(1, 'Quantity must be at least 1.').max(50, 'Book at most 50 of one item.'),
   notes: optional('Item notes', 300),
 }).transform(({ price, ...rest }) => ({ ...rest, priceCentavos: price }));
 const json = (schema) => z.string().transform((v, c) => {
@@ -141,7 +140,7 @@ const schemas = {
     customerId: optionalId,
     customerName: optional('Customer name', 100),
     customerPhone: optional('Phone', 40),
-    items: json(z.array(item).min(1, 'Add at least one item.').max(20, 'A booking can have at most 20 lines.')),
+    items: json(z.array(item).min(1, 'Add at least one item.').max(50, 'A booking can have at most 50 items.')),
     deposit: z.string().trim().transform((v, c) => {
       if (!v) return 0;
       const n = parsePesos(v);
