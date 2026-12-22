@@ -5,6 +5,19 @@
 
 export const changelog = [
   {
+    version: '1.3.0',
+    date: '2026-12-22',
+    title: 'Booking timeline, pickup time filters and printed lists',
+    changes: [
+      'The booking page has a Timeline: everything that happened, in order, with the time and who did it. It covers payments, the slaughterhouse, preparing, each cooking round and move, ready for pickup, and collected, with the photo of who collected.',
+      'Recently cooked on the Cooking page shows each animal\'s whole cooking: every slot, start and finish, a move to another slot, and the first round when it was cooked again.',
+      'The Pickup page can show another day (Yesterday, Today, Tomorrow or any date), and search by customer, phone, booking number, animal code or tag.',
+      'The Payments page shows the photo of who collected each booking.',
+      'Bookings, Slaughterhouse, Preparation, Cooking and Pickup can be narrowed by pickup time, for example 6 PM onwards, or 6 PM to 8 PM.',
+      'Print list on those pages prints what is shown: customer, pickup time, booking number, balance, and each animal with its code, tag, kilos and status. It fits a small Bluetooth receipt printer as well as A4.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-21',
     title: 'One line per animal, and a Front desk role',
