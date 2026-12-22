@@ -1,15 +1,18 @@
 import Link from 'next/link';
 import { kindOf, responsibility, statusLabels, trail } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
-import { formatDateTime, formatDay, formatDuration } from '@/lib/manila';
+import { formatDateTime, formatDay } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { can } from '@/lib/permissions';
+import { bookingTimeline, cookingSteps } from '@/lib/trace';
 import { getDb } from '@/server/db/client';
 import { listPaymentMethods } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
 import { cancelBookingAction, recordPaymentAction, removePhotoAction } from '../../../actions';
+import CookSteps from '../../../CookSteps';
 import Form from '../../../Form';
 import { loadBooking } from './load';
+import Timeline from './Timeline';
 
 export async function generateMetadata({ params }) {
   return { title: (await loadBooking(params)).number };
@@ -72,14 +75,7 @@ export default async function Booking({ params }) {
                       {a.prep.notes && <><br />{a.prep.notes}</>}
                     </p>
                   )}
-                  {a.cooking.map(({ item, run, slotName, movedTo }) => (
-                    <p key={item.id} className="muted small prepline">
-                      {item.movedAt && <><b className="ink">{slotName}</b>{item.startedAt ? ` · cooking from ${formatDateTime(item.startedAt)}` : ' · waiting'}, moved to {movedTo} {formatDateTime(item.movedAt)}</>}
-                      {!item.movedAt && !item.finishedAt && !item.startedAt && <>In <b className="ink">{slotName}</b>, waiting to start cooking</>}
-                      {!item.movedAt && !item.finishedAt && item.startedAt && <>Cooking in <b className="ink">{slotName}</b> since {formatDateTime(item.startedAt)}</>}
-                      {item.finishedAt && <>Cooked in <b className="ink">{slotName}</b> · {formatDateTime(item.startedAt)} to {formatDateTime(item.finishedAt)} ({formatDuration(item.finishedAt - item.startedAt)})</>}
-                    </p>
-                  ))}
+                  <CookSteps steps={cookingSteps(a.cooking)} when={formatDateTime} />
                   {a.photos.length > 0 && (
                     <div className="photos" aria-label={`Who collected ${a.code}`}>
                       {a.photos.map((p) => (
@@ -117,6 +113,12 @@ export default async function Booking({ params }) {
                 </div>
               );
             })}
+          </section>
+
+          <section aria-labelledby="timeline-h">
+            <h2 id="timeline-h">Timeline</h2>
+            <p className="muted small" style={{ marginTop: 0 }}>Everything that happened to this booking, when, and who did it: payments, the slaughterhouse, preparing, cooking, and pickup with the photo of who collected.</p>
+            <Timeline events={bookingTimeline(b)} />
           </section>
 
           <section>

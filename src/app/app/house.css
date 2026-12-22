@@ -399,8 +399,8 @@ td .tag+.tag{margin-left:6px}
 details.earlier{margin:6px 0 8px;font-size:14px}
 details.earlier input{max-width:220px}
 .runs{list-style:none;margin:0;padding:0}
-.runs li{padding:12px 0;border-bottom:1px solid var(--line)}
-.runs li:last-child{border-bottom:0}
+.runs>li{padding:12px 0;border-bottom:1px solid var(--line)}
+.runs>li:last-child{border-bottom:0}
 .runhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14.5px}
 /* Payments (LCH-27) */
 .payfilter{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
@@ -437,3 +437,54 @@ details.earlier input{max-width:220px}
 @media (prefers-reduced-motion:reduce){.loading .sk{animation:none}}
 /* Users: what each role sees, under the role choice */
 .rolehelp{margin:6px 0 0;padding-left:18px;display:grid;gap:2px}
+/* Cooking steps of one animal: each slot, start, finish, moves and rounds */
+.cooksteps{list-style:none;margin:6px 0 0;padding:0 0 0 12px;border-left:2px solid var(--line2);display:grid;gap:4px;font-size:13.5px}
+.cooksteps li.moved{color:var(--soft)}
+.cooksteps .round{display:inline-block;margin-right:6px;padding:0 8px;border-radius:999px;background:var(--stone);border:1px solid var(--line2);font-size:12px;font-weight:700}
+.runanimals{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.runanimals>li{padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+.runanimals .tag{min-width:0;height:24px;font-size:12.5px;text-decoration:none}
+.runanimals .pill{margin-left:6px}
+/* Booking timeline: everything that happened, by day */
+.timeline{display:grid;gap:14px}
+.timeline h3{margin:0 0 6px;font-size:14px;color:var(--soft)}
+.timeline ol{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);display:grid;gap:10px}
+.timeline li{position:relative;display:flex;gap:10px;font-size:14px}
+.timeline li::before{content:"";position:absolute;left:-20px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--line2)}
+.timeline li.payment::before{background:#2f9e6b}.timeline li.collected::before,.timeline li.photo::before{background:var(--e2)}
+.timeline li.cooking::before,.timeline li.ready::before{background:#e08a1e}.timeline li.cancelled::before{background:var(--bad)}
+.timeline li.voided b{text-decoration:line-through}
+.timeline .time{flex:none;width:68px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.timeline .what{flex:1;min-width:0}
+.timeline .tag{min-width:0;height:22px;padding:0 7px;font-size:12px;margin-left:6px}
+.timeline .pill{margin-left:6px}
+.tlphotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.tlphotos img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line2);display:block}
+/* Payments: photo of who collected */
+.paylist .thumb{flex:none}
+.paylist .thumb img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line2);display:block}
+@media(max-width:600px){.timeline .time{width:60px;font-size:13px}.timeline li{gap:8px}}
+/* Pickup time window in the filters */
+.timerow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.timerow label,.timepair label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--soft);margin:0;min-width:140px}
+.timerow input,.timepair input{min-height:44px}
+.timerow .btn{min-height:44px;margin-left:auto}
+.timepair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.timerow label{flex:1 1 40%;min-width:0}.timerow .btn{margin-left:0;flex:1 1 100%}}
+/* The printed list: hidden on screen; on paper it is the whole page, narrow enough for a 58-80 mm receipt printer */
+.printsheet{display:none}
+@media print{
+  @page{margin:3mm}
+  .shell:has(.printsheet) main>.head,.shell:has(.printsheet) .body>:not(.printsheet){display:none!important}
+  .printsheet{display:block!important;max-width:76mm;color:#000;background:#fff;font:12px/1.35 Arial,Helvetica,sans-serif}
+  .printsheet header{display:grid;gap:1px;text-align:center;padding-bottom:6px;border-bottom:1px dashed #000}
+  .printsheet header .biz{font-size:15px}
+  .printsheet header small{font-size:10px}
+  .printsheet article{padding:6px 0;border-bottom:1px dashed #000;break-inside:avoid}
+  .printsheet .pl{display:flex;justify-content:space-between;gap:6px}
+  .printsheet ul{list-style:none;margin:4px 0 0;padding:0 0 0 6px;display:grid;gap:3px}
+  .printsheet li{border-left:2px solid #000;padding-left:5px}
+  .printsheet p{margin:6px 0;font-size:11px}
+}
+.filters .timepair{grid-column:span 2}
+.filters .timepair label{margin:10px 0 0;font-weight:700;font-size:14px;color:var(--ink);gap:6px}

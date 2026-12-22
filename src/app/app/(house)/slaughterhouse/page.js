@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { responsibility, stages, statusLabels } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
+import { inTimeRange, readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
+import { printGroups } from '@/server/services/print';
+import { getSettings } from '@/server/services/settings';
 import { board, listSlaughterhouses, pickupWindows, slaughterCounts } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
 import BoardFilters from '../../BoardFilters';
 import Icon from '../../Icon';
+import PrintSheet from '../../PrintSheet';
 import Board from './Board';
 
 export const metadata = { title: 'Slaughterhouse' };
@@ -18,20 +22,26 @@ export default async function Slaughterhouse({ searchParams }) {
   await requirePage('slaughterhouse.manage');
   const sp = await searchParams;
   const pick = (k) => (typeof sp[k] === 'string' ? sp[k] : '');
-  const values = { house: pick('house'), status: pick('status'), service: pick('service'), when: pick('when'), q: pick('q') };
+  const values = { house: pick('house'), status: pick('status'), service: pick('service'), when: pick('when'), q: pick('q'), ...readTimeRange(pick) };
   const db = getDb();
-  const [{ tab, today, rows }, counts, houses] = await Promise.all([
+  const [{ tab, today, rows: all }, counts, houses, settings] = await Promise.all([
     board(db, { stage: pick('stage'), slaughterhouseId: Number(values.house) || undefined, status: values.status, service: values.service, when: values.when, q: values.q }),
     slaughterCounts(db),
     listSlaughterhouses(db),
+    getSettings(db),
   ]);
+  const rows = all.filter((r) => inTimeRange(r.pickupAt, values));
+  const printed = await printGroups(db, rows.map((r) => ({
+    bookingId: r.bookingId, number: r.number, customer: r.customerName, phone: r.customerPhone, pickupAt: r.pickupAt,
+    code: r.animal.code, tag: r.record?.tagNumber, product: r.productName, kilos: r.kilos, service: r.service, status: r.animal.status,
+  })));
   const statusOptions = {
     deliver: [['slaughter', 'To the slaughterhouse'], ['dropoff', 'Customer drop-offs (freezer)']],
     at: [['delivered', 'Delivered, no tag yet'], ['received', 'Tagged'], ['slaughtered', 'Slaughtered']],
   }[tab] ?? [];
   const whenOptions = Object.entries(pickupWindows).filter(([k]) => k !== 'late' || tab === 'deliver');
   // Tabs keep the filters that apply to every tab; status is per tab.
-  const keep = new URLSearchParams(Object.entries({ house: values.house, service: values.service, when: values.when === 'late' ? '' : values.when, q: values.q }).filter(([, v]) => v)).toString();
+  const keep = new URLSearchParams(Object.entries({ house: values.house, service: values.service, when: values.when === 'late' ? '' : values.when, q: values.q, after: values.after, before: values.before }).filter(([, v]) => v)).toString();
   const tabCounts = { deliver: counts.deliver, at: counts.at, ready: counts.ready, retrieved: counts.retrieved };
   const open = houses.filter((h) => h.active).map(({ id, name }) => ({ id, name }));
 
@@ -94,6 +104,8 @@ export default async function Slaughterhouse({ searchParams }) {
           ]}
           placeholder="Search code, customer, phone, tag, booking…" />
         <Board key={JSON.stringify([tab, values])} tab={tab} cards={cards} houses={open} filtered={Object.values(values).some(Boolean)} />
+        <PrintSheet business={settings.businessName} title={`Slaughterhouse · ${stages[tab].label}`} day={formatDay(today)}
+          range={[whenOptions.find(([k]) => k === values.when)?.[1], timeRangeLabel(values)].filter(Boolean).join(' · ')} groups={printed} />
       </div>
     </>
   );

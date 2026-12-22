@@ -2,13 +2,19 @@ import Link from 'next/link';
 import { kindOf } from '@/lib/animals';
 import { statusLabels } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
-import { formatTime, isDay, manilaDay } from '@/lib/manila';
+import { formatDay, formatTime, isDay, manilaDay } from '@/lib/manila';
 import { formatPesos } from '@/lib/money';
+import { byBooking } from '@/lib/print';
+import { readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
 import { PAGE_SIZES, listBookings } from '@/server/services/bookings';
 import { listProducts } from '@/server/services/catalog';
+import { getSettings } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
 import Icon from '../../Icon';
+import PrintButton from '../../PrintButton';
+import PrintSheet from '../../PrintSheet';
+import TimeRangeFields from '../../TimeRangeFields';
 
 export const metadata = { title: 'Bookings' };
 
@@ -57,6 +63,7 @@ export default async function Bookings({ searchParams }) {
     productId: Number(pick('product')) || undefined,
     pickupDay: isDay(pick('pickup')) ? pick('pickup') : undefined,
     bookedOn: isDay(pick('booked')) ? pick('booked') : undefined,
+    ...readTimeRange(pick),
     upcoming: view === 'upcoming',
     page: Number(pick('page')) || 1,
     perPage: Number(pick('per')) || PAGE_SIZES[0],
@@ -66,9 +73,15 @@ export default async function Bookings({ searchParams }) {
   const savedNumber = /^LCH-\d{4}-\d{4,}$/.test(pick('n')) ? pick('n') : 'The booking';
   const today = manilaDay();
   const db = getDb();
-  const [list, products] = await Promise.all([listBookings(db, filters), listProducts(db)]);
+  const [list, products, settings] = await Promise.all([listBookings(db, filters), listProducts(db), getSettings(db)]);
   const link = (patch) => `/app/bookings?${new URLSearchParams(Object.entries({ ...sp, saved: '', n: '', ...patch }).filter(([, v]) => v))}`;
-  const filtered = ['q', 'status', 'service', 'product', 'pickup', 'booked'].some(pick);
+  const filtered = ['q', 'status', 'service', 'product', 'pickup', 'booked'].some(pick) || Boolean(filters.after || filters.before);
+  // The printed list: this page's bookings, each animal still on it.
+  const printed = byBooking(list.rows.flatMap((b) => b.herd.filter((a) => a.status !== 'cancelled' || b.status === 'cancelled').map((a) => ({
+    bookingId: b.id, number: b.number, customer: b.customerName, phone: b.customerPhone, pickupAt: b.pickupAt, balance: b.status === 'cancelled' ? null : b.balance,
+    code: a.code, tag: a.tag, product: a.product, kilos: a.kilos, service: a.service, status: a.status,
+  }))));
+  const printRange = [filters.pickupDay ? `Pickup ${formatDay(filters.pickupDay)}` : view === 'upcoming' ? 'Pickup from today on' : null, timeRangeLabel(filters)].filter(Boolean).join(' · ');
 
   return (
     <>
@@ -91,6 +104,7 @@ export default async function Bookings({ searchParams }) {
             </div>
             <div><label htmlFor="pickup">Pickup date</label><input id="pickup" name="pickup" type="date" defaultValue={pick('pickup')} /></div>
             <div><label htmlFor="booked">Booked on</label><input id="booked" name="booked" type="date" defaultValue={pick('booked')} /></div>
+            <div className="timepair"><TimeRangeFields after={filters.after} before={filters.before} idPrefix="bk" /></div>
             <div>
               <label htmlFor="service">Service</label>
               <select id="service" name="service" defaultValue={pick('service')}><option value="">Any</option><option>ORDER</option><option>LABOR</option></select>
@@ -114,6 +128,7 @@ export default async function Bookings({ searchParams }) {
             <Link className="btn ghost" href={link({ view: view === 'upcoming' ? 'all' : 'upcoming', page: '' })}>
               {view === 'upcoming' ? 'Show past bookings too' : 'Upcoming only'}
             </Link>
+            <PrintButton label="Print list" className="btn ghost" />
           </div>
         </form>
 
@@ -170,6 +185,8 @@ export default async function Bookings({ searchParams }) {
             </span>
           </nav>
         )}
+        <PrintSheet business={settings.businessName} title="Bookings" day={formatDay(today)} range={printRange} groups={printed}
+          note={list.pages > 1 ? `Page ${list.page} of ${list.pages} (${list.from}–${list.to} of ${list.total}). Show 100 per page to print more.` : null} />
       </div>
     </>
   );

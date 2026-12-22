@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
+import PrintButton from './PrintButton';
 
 /**
  * Filters for a board. They live in the address, so a refresh or a shared link keeps them.
  * chips: an optional { key, label, options: [[value, text]] } shown as buttons.
  * selects: [{ key, label, all, options: [[value, text]] }], where `all` is the text for no filter.
+ * values.after and values.before are the pickup time window (both optional), shown as two time fields with Print.
  */
 export default function BoardFilters({ path, tab, values, chips, selects, placeholder, shown, total }) {
   const router = useRouter();
@@ -58,6 +60,15 @@ export default function BoardFilters({ path, tab, values, chips, selects, placeh
           <span className="sr-only">Search</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} />
         </label>
+      </div>
+      <div className="timerow">
+        <label>Pickup from
+          <input key={`a${values.after ?? ''}`} type="time" step={900} defaultValue={values.after ?? ''} onChange={(e) => go({ after: e.target.value })} />
+        </label>
+        <label>Pickup to
+          <input key={`b${values.before ?? ''}`} type="time" step={900} defaultValue={values.before ?? ''} onChange={(e) => go({ before: e.target.value })} />
+        </label>
+        <PrintButton label="Print list" className="btn ghost" />
       </div>
       {filtered && (
         <p className="muted small fnote">

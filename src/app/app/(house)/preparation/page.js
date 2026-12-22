@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import { prepStages, statusLabels } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
+import { inTimeRange, readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
+import { printGroups } from '@/server/services/print';
+import { getSettings } from '@/server/services/settings';
 import { listProducts } from '@/server/services/catalog';
 import { prepBoard, prepCounts, prepStaff, prepWindows } from '@/server/services/preparation';
 import { requirePage } from '@/server/session';
 import BoardFilters from '../../BoardFilters';
 import Icon from '../../Icon';
+import PrintSheet from '../../PrintSheet';
 import Board from './Board';
 
 export const metadata = { title: 'Preparation' };
@@ -18,14 +22,20 @@ export default async function Preparation({ searchParams }) {
   const user = await requirePage('preparation.manage');
   const sp = await searchParams;
   const pick = (k) => (typeof sp[k] === 'string' ? sp[k] : '');
-  const values = { product: pick('product'), service: pick('service'), when: pick('when'), q: pick('q') };
+  const values = { product: pick('product'), service: pick('service'), when: pick('when'), q: pick('q'), ...readTimeRange(pick) };
   const db = getDb();
-  const [{ tab, today, rows }, counts, staff, products] = await Promise.all([
+  const [{ tab, today, rows: all }, counts, staff, products, settings] = await Promise.all([
     prepBoard(db, { stage: pick('stage'), productId: Number(values.product) || undefined, service: values.service, when: values.when, q: values.q }),
     prepCounts(db),
     prepStaff(db),
     listProducts(db),
+    getSettings(db),
   ]);
+  const rows = all.filter((r) => inTimeRange(r.pickupAt, values));
+  const printed = await printGroups(db, rows.map((r) => ({
+    bookingId: r.bookingId, number: r.number, customer: r.customerName, phone: r.customerPhone, pickupAt: r.pickupAt,
+    code: r.animal.code, tag: r.tag, product: r.productName, kilos: r.kilos, service: r.service, status: r.animal.status,
+  })));
   const at = (moment) => {
     const day = manilaDay(new Date(moment));
     return `${day === today ? 'Today' : shortDay(day)}, ${formatTime(moment)}`;
@@ -89,6 +99,8 @@ export default async function Preparation({ searchParams }) {
           placeholder="Search code, customer, phone, tag, booking…" />
         <Board key={JSON.stringify([tab, values])} tab={tab} cards={cards} staff={staff} me={user.id}
           filtered={Object.values(values).some(Boolean)} />
+        <PrintSheet business={settings.businessName} title={`Preparation · ${prepStages[tab].label}`} day={formatDay(today)}
+          range={[whenOptions.find(([k]) => k === values.when)?.[1], timeRangeLabel(values)].filter(Boolean).join(' · ')} groups={printed} />
       </div>
     </>
   );
