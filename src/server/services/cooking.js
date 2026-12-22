@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne } from 'drizz
 import { alias } from 'drizzle-orm/pg-core';
 import { sizeOf, statusLabels } from '../../lib/animals.js';
 import { formatDuration, formatTime } from '../../lib/manila.js';
+import { cookingSteps } from '../../lib/trace.js';
 import {
   animals, bookingItems, bookings, cookingRunItems, cookingRuns, cookingSlots, customers, products, slaughterhouseRecords, users,
 } from '../db/schema.js';
@@ -12,6 +13,7 @@ import { audit } from './audit.js';
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 const starter = alias(users, 'starter');
 const finisher = alias(users, 'finisher');
+const mover = alias(users, 'mover');
 
 // ---- Slots (admin) ----
 
@@ -429,22 +431,30 @@ export async function cookingHistory(db, { slotId, limit = 30 } = {}) {
     .where(and(isNotNull(cookingRuns.finishedAt), isNull(cookingRuns.voidedAt), slotId ? eq(cookingRuns.slotId, slotId) : undefined))
     .orderBy(desc(cookingRuns.finishedAt)).limit(limit);
   const items = await itemsFor(db, runs.map((r) => r.run.id));
+  const stints = await runsFor(db, [...new Set(items.map((i) => i.animalId))]);
   return runs.map((r) => ({
     ...r.run, slotName: r.slotName, startedByName: r.startedByName, finishedByName: r.finishedByName,
     took: formatDuration(r.run.finishedAt - r.run.startedAt),
-    items: items.filter((i) => i.item.runId === r.run.id),
+    // each animal with its whole cooking, every slot and round, so a move or a second round can be traced
+    items: items.filter((i) => i.item.runId === r.run.id).map((i) => ({ ...i, steps: cookingSteps(stints.filter((s) => s.animalId === i.animalId)) })),
   }));
 }
 
-/** Every slot an animal has been in (waiting, cooking, done or moved on), oldest first, for the booking page. */
+/** Every slot an animal has been in (waiting, cooking, done or moved on), oldest first, with who started, finished or moved it. */
 export async function runsFor(db, animalIds) {
   if (!animalIds.length) return [];
-  return db.select({ animalId: cookingRunItems.animalId, item: cookingRunItems, run: cookingRuns, slotName: cookingSlots.name, movedTo: toSlot.name })
+  return db.select({
+    animalId: cookingRunItems.animalId, item: cookingRunItems, run: cookingRuns, slotName: cookingSlots.name, movedTo: toSlot.name,
+    startedByName: starter.name, finishedByName: finisher.name, movedByName: mover.name,
+  })
     .from(cookingRunItems)
     .innerJoin(cookingRuns, eq(cookingRuns.id, cookingRunItems.runId))
     .innerJoin(cookingSlots, eq(cookingSlots.id, cookingRuns.slotId))
     .leftJoin(toRun, eq(toRun.id, cookingRunItems.movedToRunId))
     .leftJoin(toSlot, eq(toSlot.id, toRun.slotId))
+    .leftJoin(starter, eq(starter.id, cookingRuns.startedBy))
+    .leftJoin(finisher, eq(finisher.id, cookingRunItems.finishedBy))
+    .leftJoin(mover, eq(mover.id, cookingRunItems.movedBy))
     .where(and(inArray(cookingRunItems.animalId, animalIds), isNull(cookingRunItems.removedAt), isNull(cookingRuns.voidedAt)))
     .orderBy(asc(cookingRunItems.id));
 }

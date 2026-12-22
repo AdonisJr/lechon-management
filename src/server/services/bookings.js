@@ -151,6 +151,7 @@ export async function getBooking(db, id) {
     }),
     payments: paid.map(({ payment, method, receivedByName }) => ({ ...payment, method, receivedByName })),
     notices, // times the customer was told the order is ready
+    photos, // of whoever collected, for the timeline
   };
   return { ...result, summary: summarize(result) };
 }
@@ -162,8 +163,26 @@ const totalSql = () => sql`coalesce((select sum(${bookingItems.unitPriceCentavos
 const paidSql = () => sql`coalesce((select sum(${payments.amountCentavos}) from ${payments}
     where ${payments.bookingId} = ${bookings.id} and ${payments.voidedAt} is null), 0)`.mapWith(Number);
 
+/** A pickup time window (see lib/timeRange.js) as a condition on bookings, or undefined when there is none. */
+export function pickupTimeSql({ after, before } = {}) {
+  if (!after && !before) return undefined;
+  const t = sql`to_char(${bookings.pickupAt} at time zone 'Asia/Manila', 'HH24:MI')`;
+  if (after && before && after > before) return or(sql`${t} >= ${after}`, sql`${t} <= ${before}`); // past midnight
+  return and(after ? sql`${t} >= ${after}` : undefined, before ? sql`${t} <= ${before}` : undefined);
+}
+
+/** What is still owed on each booking (negative when overpaid), by booking id, for the printed lists. */
+export async function balancesFor(db, bookingIds) {
+  const ids = [...new Set(bookingIds)];
+  if (!ids.length) return new Map();
+  // The join keeps table names on every column; with one table Drizzle leaves them off and the subqueries match themselves.
+  const rows = await db.select({ id: bookings.id, total: totalSql(), paid: paidSql() }).from(bookings)
+    .innerJoin(customers, eq(customers.id, bookings.customerId)).where(inArray(bookings.id, ids));
+  return new Map(rows.map((r) => [r.id, r.total - r.paid]));
+}
+
 /** Bookings for the list page, newest pickup last unless asked. Totals are worked out in the database. */
-export async function listBookings(db, { q = '', customerId, status, service, productId, pickupDay, bookedOn, upcoming = false, page = 1, perPage = PAGE_SIZES[0] } = {}) {
+export async function listBookings(db, { q = '', customerId, status, service, productId, pickupDay, bookedOn, after, before, upcoming = false, page = 1, perPage = PAGE_SIZES[0] } = {}) {
   const size = PAGE_SIZES.includes(perPage) ? perPage : PAGE_SIZES[0];
   const text = q.trim();
   const digits = /[a-z]/i.test(text) ? null : phoneKey(text);
@@ -184,6 +203,7 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
     productId ? itemFilter(sql`${bookingItems.productId} = ${productId}`) : undefined,
     pickupDay ? and(gte(bookings.pickupAt, manilaMoment(pickupDay, '00:00')), lt(bookings.pickupAt, nextDay(pickupDay))) : undefined,
     bookedOn ? eq(bookings.bookedOn, bookedOn) : undefined,
+    pickupTimeSql({ after, before }),
     upcoming ? gte(bookings.pickupAt, manilaMoment(manilaDay(), '00:00')) : undefined,
   );
   const total = totalSql();

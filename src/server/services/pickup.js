@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import { sizeOf, statusLabels } from '../../lib/animals.js';
 import { progress, summarize } from '../../lib/bookings.js';
-import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
+import { addDays, isDay, manilaDay, manilaMoment } from '../../lib/manila.js';
 import { formatPesos } from '../../lib/money.js';
+import { inTimeRange } from '../../lib/timeRange.js';
 import {
-  animalStatusHistory, animals, bookingItems, bookings, customers, payments, pickupNotices, pickupPhotos, products, users,
+  animalStatusHistory, animals, bookingItems, bookings, customers, payments, pickupNotices, pickupPhotos, products, slaughterhouseRecords, users,
 } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { setStatus } from './animals.js';
@@ -175,39 +176,54 @@ export async function noticesFor(db, bookingIds) {
     .map((r) => ({ ...r.notice, by: r.by, label: noticeMethods[r.notice.method] }));
 }
 
+/** Does a booking match a pickup search: customer name or phone, booking number, animal code or slaughterhouse tag? */
+function matches(book, q) {
+  const text = q.trim().toLowerCase();
+  if (!text) return true;
+  const digits = /[a-z]/i.test(text) ? '' : text.replace(/\D/g, '');
+  return [book.customerName, book.number, ...book.animals.flatMap((a) => [a.code, a.tag])]
+    .some((v) => v?.toLowerCase().includes(text))
+    || Boolean(digits && book.customerPhone?.replace(/\D/g, '').includes(digits));
+}
+
 /**
- * The pickup queue:
- * ready (bookings with animals ready to hand over), waiting (due today or late, not ready yet, or being packed)
- * and collected (animals handed over today, newest first).
+ * The pickup queue for a day (today unless asked), narrowed by a search (see matches) and a pickup time window:
+ * ready (bookings with animals ready to hand over), waiting (not ready yet, or being packed) and collected (animals
+ * handed over that day, newest first). Today's queue also holds late bookings and any with animals already cooked;
+ * another day's holds the open bookings due that day.
  */
-export async function pickupQueue(db) {
+export async function pickupQueue(db, { day: asked, q = '', after = '', before = '' } = {}) {
   const today = manilaDay();
-  const start = manilaMoment(today, '00:00');
-  const end = manilaMoment(addDays(today, 1), '00:00');
+  const day = isDay(asked) ? asked : today;
+  const start = manilaMoment(day, '00:00');
+  const end = manilaMoment(addDays(day, 1), '00:00');
   const now = new Date();
   const outOfSlot = db.select({ one: animals.id }).from(animals)
     .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
     .where(and(eq(bookingItems.bookingId, bookings.id), inArray(animals.status, outCooked)));
   const due = await db.select({ id: bookings.id }).from(bookings)
-    .where(and(inArray(bookings.status, ['open', 'partially_completed']), or(lt(bookings.pickupAt, end), exists(outOfSlot))));
+    .where(and(inArray(bookings.status, ['open', 'partially_completed']),
+      day === today ? or(lt(bookings.pickupAt, end), exists(outOfSlot)) : and(gte(bookings.pickupAt, start), lt(bookings.pickupAt, end))));
   const handed = await db.select({ entry: animalStatusHistory, by: users.name, bookingId: bookingItems.bookingId })
     .from(animalStatusHistory)
     .innerJoin(animals, eq(animals.id, animalStatusHistory.animalId))
     .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
     .leftJoin(users, eq(users.id, animalStatusHistory.userId))
-    .where(and(eq(animalStatusHistory.toStatus, 'collected'), eq(animals.status, 'collected'), gte(animalStatusHistory.createdAt, start)))
+    .where(and(eq(animalStatusHistory.toStatus, 'collected'), eq(animals.status, 'collected'),
+      gte(animalStatusHistory.createdAt, start), lt(animalStatusHistory.createdAt, end)))
     .orderBy(desc(animalStatusHistory.id))
     .then((rows) => rows.filter((r, n) => rows.findIndex((o) => o.entry.animalId === r.entry.animalId) === n)); // latest release only
   const ids = [...new Set([...due.map((d) => d.id), ...handed.map((h) => h.bookingId)])];
-  if (!ids.length) return { today, ready: [], waiting: [], collected: [] };
+  if (!ids.length) return { today, day, books: [], ready: [], waiting: [], collected: [] };
 
   const [heads, items, herd, paid, notices, photos] = await Promise.all([
     db.select({ booking: bookings, customerName: customers.name, customerPhone: customers.phone }).from(bookings)
       .innerJoin(customers, eq(customers.id, bookings.customerId)).where(inArray(bookings.id, ids)),
     db.select({ item: bookingItems, productName: products.name }).from(bookingItems)
       .innerJoin(products, eq(products.id, bookingItems.productId)).where(inArray(bookingItems.bookingId, ids)),
-    db.select({ animal: animals, bookingId: bookingItems.bookingId }).from(animals)
+    db.select({ animal: animals, bookingId: bookingItems.bookingId, tag: slaughterhouseRecords.tagNumber }).from(animals)
       .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
+      .leftJoin(slaughterhouseRecords, and(eq(slaughterhouseRecords.animalId, animals.id), isNull(slaughterhouseRecords.voidedAt)))
       .where(and(inArray(bookingItems.bookingId, ids), ne(animals.status, 'cancelled'))).orderBy(asc(animals.id)),
     db.select().from(payments).where(inArray(payments.bookingId, ids)),
     noticesFor(db, ids),
@@ -215,9 +231,9 @@ export async function pickupQueue(db) {
   ]);
   const books = heads.map(({ booking, customerName, customerPhone }) => {
     const lines = items.filter((i) => i.item.bookingId === booking.id);
-    const own = herd.filter((h) => h.bookingId === booking.id).map(({ animal }) => {
+    const own = herd.filter((h) => h.bookingId === booking.id).map(({ animal, tag }) => {
       const { item, productName } = lines.find((l) => l.item.id === animal.bookingItemId);
-      return { ...animal, productName, quantity: item.quantity, size: sizeOf(animal.route, item.kilos), kilos: item.kilos, service: item.service };
+      return { ...animal, tag, productName, quantity: item.quantity, size: sizeOf(animal.route, item.kilos), kilos: item.kilos, service: item.service };
     });
     const summary = summarize({
       status: booking.status, items: lines.map((l) => l.item), animals: own, payments: paid.filter((p) => p.bookingId === booking.id),
@@ -232,13 +248,16 @@ export async function pickupQueue(db) {
       dueToday: booking.pickupAt >= start && booking.pickupAt < end,
       notices: notices.filter((n) => n.bookingId === booking.id),
     };
-  }).sort((a, b) => a.pickupAt - b.pickupAt);
+  }).sort((a, b) => a.pickupAt - b.pickupAt)
+    .filter((b) => matches(b, q) && inTimeRange(b.pickupAt, { after, before }));
 
   return {
     today,
+    day,
+    books, // every booking shown, soonest pickup first, for the printed list
     ready: books.filter((b) => b.readyCount > 0),
     waiting: books.filter((b) => b.readyCount === 0 && b.openCount > 0),
-    collected: handed.map((h) => {
+    collected: handed.filter((h) => books.some((b) => b.id === h.bookingId)).map((h) => {
       const book = books.find((b) => b.id === h.bookingId);
       const animal = book.animals.find((a) => a.id === h.entry.animalId);
       const photo = photos.filter((p) => p.bookingId === book.id && p.animalIds.includes(animal.id)).at(-1) ?? null; // the latest

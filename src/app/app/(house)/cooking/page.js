@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import { sizeOf } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
+import { inTimeRange, readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
+import { printGroups } from '@/server/services/print';
+import { getSettings } from '@/server/services/settings';
 import { cookingHistory, pickupBoard, slotBoard } from '@/server/services/cooking';
 import { prepBoard } from '@/server/services/preparation';
 import { requirePage } from '@/server/session';
+import PrintButton from '../../PrintButton';
+import PrintSheet from '../../PrintSheet';
+import TimeRangeFields from '../../TimeRangeFields';
 import PickupList from './PickupList';
 import ReadyList from './ReadyList';
 import RunList from './RunList';
@@ -14,15 +20,29 @@ export const metadata = { title: 'Cooking' };
 
 const shortDay = (day) => new Date(`${day}T12:00:00+08:00`).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' });
 
-export default async function Cooking() {
+export default async function Cooking({ searchParams }) {
   await requirePage('cooking.manage');
+  const sp = await searchParams;
+  const range = readTimeRange((k) => (typeof sp[k] === 'string' ? sp[k] : ''));
+  const timed = (r) => inTimeRange(r.pickupAt, range);
   const db = getDb();
   const today = manilaDay();
-  const [slots, prepared, recent, out] = await Promise.all([slotBoard(db), prepBoard(db, { stage: 'prepared' }), cookingHistory(db, { limit: 10 }), pickupBoard(db)]);
+  const [slots, prepared, recent, allOut, settings] = await Promise.all([
+    slotBoard(db), prepBoard(db, { stage: 'prepared' }), cookingHistory(db, { limit: 10 }), pickupBoard(db), getSettings(db),
+  ]);
+  // The pickup time window narrows the lists of animals; slots always show everything in them.
+  const out = allOut.filter(timed);
   const packing = out.filter((r) => r.status === 'cooked');
   const ready = out.filter((r) => r.status === 'ready_for_pickup');
+  const waitingRows = prepared.rows.filter(timed);
+  const line = (r) => ({ bookingId: r.bookingId, number: r.number, customer: r.customerName, phone: r.customerPhone, pickupAt: r.pickupAt, kilos: r.kilos, service: r.service });
+  const printed = await printGroups(db, [
+    ...waitingRows.map((r) => ({ ...line(r), code: r.animal.code, tag: r.tag, product: r.productName, status: r.animal.status })),
+    ...slots.flatMap((sl) => sl.items).filter(timed).map((i) => ({ ...line(i), code: i.code, tag: i.tag, product: i.productName, status: i.status })),
+    ...out.map((r) => ({ ...line(r), code: r.code, product: r.productName, status: r.status })),
+  ]);
   const when = (moment) => `${manilaDay(moment) === today ? 'Today' : shortDay(manilaDay(moment))}, ${formatTime(moment)}`;
-  const cards = prepared.rows.map((r) => ({
+  const cards = waitingRows.map((r) => ({
     id: r.animal.id,
     code: r.animal.code,
     what: [`${r.productName}${r.quantity > 1 ? `, ${r.animal.unitNumber} of ${r.quantity}` : ''}`, sizeOf(r.animal.route, r.kilos), r.kilos ? `${r.kilos} kg` : null].filter(Boolean).join(' · '),
@@ -57,6 +77,16 @@ export default async function Cooking() {
         )}
       </div>
       <div className="body">
+        <section className="filterbar" aria-label="Filters">
+          <form className="payfilter" action="/app/cooking">
+            <TimeRangeFields after={range.after} before={range.before} idPrefix="ck" />
+            <button className="btn">Show</button>
+            <PrintButton label="Print list" className="btn ghost" />
+          </form>
+          {(range.after || range.before) && (
+            <p className="muted small fnote">Animals with pickup <b className="ink">{timeRangeLabel(range)}</b>; slots show everything in them · <Link className="more-link" href="/app/cooking">Clear</Link></p>
+          )}
+        </section>
         {!slots.length && <p className="say">No cooking slots yet. An admin can add them in <Link href="/app/settings#slots">Settings</Link>.</p>}
 
         <section className="panel" aria-labelledby="ready">
@@ -88,6 +118,7 @@ export default async function Cooking() {
           <h2 id="recent">Recently cooked</h2>
           <RunList runs={recent} />
         </section>
+        <PrintSheet business={settings.businessName} title="Cooking" day={formatDay(today)} range={timeRangeLabel(range)} groups={printed} />
       </div>
     </>
   );
