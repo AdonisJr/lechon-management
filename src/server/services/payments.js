@@ -5,6 +5,7 @@ import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
 import { animals, bookingItems, bookings, customers, paymentMethods, payments, users } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { audit } from './audit.js';
+import { photosFor } from './pickup.js';
 
 /**
  * Record money received. Must run inside a transaction: the booking row is locked
@@ -41,7 +42,8 @@ const LIST_LIMIT = 300;
 /**
  * Payments received between two Manila days (both included), newest first, with totals.
  * Filters: methodId, kind (deposit or payment) and q (booking number, customer name or reference).
- * Voided payments are listed, marked, but never counted in the totals.
+ * Voided payments are listed, marked, but never counted in the totals. Each has the latest photo of whoever
+ * collected its booking's order, when one was taken at pickup.
  */
 export async function listPayments(db, { from, to, methodId, kind, q } = {}) {
   const receiver = alias(users, 'receiver');
@@ -76,8 +78,11 @@ export async function listPayments(db, { from, to, methodId, kind, q } = {}) {
       .groupBy(payments.methodId, paymentMethods.name)
       .orderBy(desc(sum(payments.amountCentavos))),
   ]);
-  const list = rows.slice(0, LIST_LIMIT).map((r) => ({ ...r.payment, method: r.method, bookingId: r.bookingId, number: r.number,
-    customerName: r.customerName, receivedByName: r.receivedByName, voidedByName: r.voidedByName, day: manilaDay(r.payment.paidAt) }));
+  const shown = rows.slice(0, LIST_LIMIT);
+  const photos = await photosFor(db, [...new Set(shown.map((r) => r.bookingId))]);
+  const list = shown.map((r) => ({ ...r.payment, method: r.method, bookingId: r.bookingId, number: r.number,
+    customerName: r.customerName, receivedByName: r.receivedByName, voidedByName: r.voidedByName, day: manilaDay(r.payment.paidAt),
+    photo: photos.filter((p) => p.bookingId === r.bookingId).at(-1) ?? null }));
   // Day subtotals for the shown rows (the totals above count every match, even past the list limit).
   const days = [];
   for (const p of list) {

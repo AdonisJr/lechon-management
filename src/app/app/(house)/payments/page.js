@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { addDays, formatDay, formatTime, isDay, manilaDay } from '@/lib/manila';
+import { addDays, formatDateTime, formatDay, formatTime, isDay, manilaDay } from '@/lib/manila';
 import { formatPesos } from '@/lib/money';
 import { getDb } from '@/server/db/client';
 import { listPayments } from '@/server/services/payments';
@@ -107,6 +107,12 @@ export default async function Payments({ searchParams }) {
                         {p.voidedAt && <> · <b className="bad">voided</b>{p.voidedByName ? ` by ${p.voidedByName}` : ''}{p.voidReason ? `: ${p.voidReason}` : ''}</>}
                       </span>
                     </span>
+                    {p.photo && (
+                      <a className="thumb" href={`/app/photos/${p.photo.id}`} target="_blank" rel="noopener" title={`Who collected, ${formatDateTime(p.photo.createdAt)}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/app/photos/${p.photo.id}`} alt={`Who collected ${p.number}`} loading="lazy" />
+                      </a>
+                    )}
                     <b className="amt">{formatPesos(p.amountCentavos)}</b>
                   </li>
                 ))}
