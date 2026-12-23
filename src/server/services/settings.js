@@ -1,9 +1,10 @@
 import { asc, eq } from 'drizzle-orm';
+import { laborDefaults } from '../../lib/labor.js';
 import { paymentMethods, settings } from '../db/schema.js';
 import { UserError, uniqueOr } from '../errors.js';
 import { audit } from './audit.js';
 
-const defaults = { businessName: 'Lechon House', requireFullPaymentBeforePickup: false, slaughterDaysBefore: 1 };
+const defaults = { businessName: 'Lechon House', requireFullPaymentBeforePickup: false, slaughterDaysBefore: 1, ...laborDefaults };
 
 export async function getSettings(db) {
   const rows = await db.select().from(settings);

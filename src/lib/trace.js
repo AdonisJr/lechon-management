@@ -56,6 +56,10 @@ export function bookingTimeline(b) {
     });
   }
   for (const n of b.notices) add(n.createdAt, 'notice', `Customer told: ${n.label.toLowerCase()}`, { detail: n.notes, by: n.by });
+  for (const c of b.charges ?? []) {
+    add(c.createdAt, 'charge', `Extra charge ${formatPesos(c.amountCentavos)}`, { detail: c.label, by: c.by });
+    add(c.removedAt, 'charge', `Extra charge removed`, { detail: c.label });
+  }
 
   for (const a of b.animals) {
     if (a.trip) {

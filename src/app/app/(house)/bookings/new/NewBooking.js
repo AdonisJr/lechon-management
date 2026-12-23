@@ -8,8 +8,9 @@ import ItemFields from '../ItemFields';
 
 let nextKey = 1;
 const blank = () => ({ key: nextKey++, productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', notes: '' });
+const blankCharge = () => ({ key: nextKey++, label: '', amount: '' });
 
-export default function NewBooking({ products, methods, today }) {
+export default function NewBooking({ products, methods, today, rates }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [answer, setAnswer] = useState(null);
@@ -19,9 +20,15 @@ export default function NewBooking({ products, methods, today }) {
   const [found, setFound] = useState([]);
   const [pickupDay, setPickupDay] = useState(today);
   const [items, setItems] = useState(() => [blank()]);
+  const [charges, setCharges] = useState([]); // extras such as cooking the intestines
+  const [discount, setDiscount] = useState('');
   const timer = useRef();
 
-  const total = items.reduce((sum, i) => sum + (parsePesos(i.price) ?? 0), 0);
+  const itemsTotal = items.reduce((sum, i) => sum + (parsePesos(i.price) ?? 0), 0);
+  const extras = charges.reduce((sum, c) => sum + (parsePesos(c.amount) ?? 0), 0);
+  const off = Math.min(parsePesos(discount) ?? 0, itemsTotal + extras);
+  const total = itemsTotal + extras - off;
+  const setCharge = (key, patch) => setCharges(charges.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   const unpriced = items.some((i) => i.productId && parsePesos(i.price) === null);
 
   function find(q) {
@@ -36,6 +43,7 @@ export default function NewBooking({ products, methods, today }) {
     const data = new FormData(event.currentTarget, event.nativeEvent.submitter);
     data.set('customerId', customer?.id ?? '');
     data.set('items', JSON.stringify(items.map(({ key, ...rest }) => rest)));
+    data.set('charges', JSON.stringify(charges.filter((c) => c.label.trim() || c.amount.trim()).map(({ label, amount }) => ({ label, amount }))));
     start(async () => {
       const result = await createBookingAction(data);
       setAnswer(result);
@@ -88,12 +96,28 @@ export default function NewBooking({ products, methods, today }) {
       <section style={{ display: 'grid', gap: 12 }}>
         <h2 style={{ margin: 0 }}>What they ordered</h2>
         {items.map((item, i) => (
-          <ItemFields key={item.key} item={item} index={i} products={products}
+          <ItemFields key={item.key} item={item} index={i} products={products} rates={rates}
             onChange={(next) => setItems(items.map((x) => (x.key === item.key ? next : x)))}
             onRemove={items.length > 1 ? () => setItems(items.filter((x) => x.key !== item.key)) : null}
             onCopy={items.length < 50 ? () => setItems(items.flatMap((x) => (x.key === item.key ? [x, { ...x, key: nextKey++ }] : [x]))) : null} />
         ))}
         <button type="button" className="btn ghost" onClick={() => setItems([...items, blank()])} disabled={items.length >= 50}>Add another item</button>
+      </section>
+
+      <section>
+        <h2>Extras and discount</h2>
+        <p className="muted" style={{ marginTop: 0 }}>For ORDER and LABOR alike. Extras are added to the total, such as cooking the intestines; the discount is a fixed amount off.</p>
+        {charges.map((c, n) => (
+          <div className="chargerow" key={c.key}>
+            <div><label htmlFor={`ch${c.key}`}>Extra {n + 1}</label><input id={`ch${c.key}`} value={c.label} maxLength={80} required placeholder="Cook the intestines" onChange={(e) => setCharge(c.key, { label: e.target.value })} /></div>
+            <div><label htmlFor={`ca${c.key}`}>Amount, ₱</label><input id={`ca${c.key}`} value={c.amount} inputMode="decimal" required onChange={(e) => setCharge(c.key, { amount: e.target.value })} /></div>
+            <button type="button" className="btn ghost small" onClick={() => setCharges(charges.filter((x) => x.key !== c.key))}>Remove</button>
+          </div>
+        ))}
+        <p><button type="button" className="btn ghost" onClick={() => setCharges([...charges, blankCharge()])} disabled={charges.length >= 20}>Add extra charge</button></p>
+        <div className="grid2">
+          <div><label htmlFor="discount">Discount, ₱</label><input id="discount" name="discount" inputMode="decimal" placeholder="None" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
+        </div>
       </section>
 
       <section>
@@ -114,7 +138,14 @@ export default function NewBooking({ products, methods, today }) {
       </section>
 
       <div className="totalbar">
-        <span><span className="big" style={{ fontSize: 30 }}>{formatPesos(total)}</span> {unpriced && <span>, some prices missing</span>}</span>
+        <span>
+          <span className="big" style={{ fontSize: 30 }}>{formatPesos(total)}</span> {unpriced && <span>, some prices missing</span>}
+          {(extras > 0 || off > 0) && (
+            <span className="small" style={{ display: 'block' }}>
+              Items {formatPesos(itemsTotal)}{extras > 0 ? ` + extras ${formatPesos(extras)}` : ''}{off > 0 ? ` − discount ${formatPesos(off)}` : ''}
+            </span>
+          )}
+        </span>
         <div className="actions" style={{ margin: 0 }}>
           {answer?.confirm && <button className="btn ghost" style={{ color: '#fff' }} name="force" value="1" disabled={pending}>{answer.confirm}</button>}
           <button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Save booking'}</button>

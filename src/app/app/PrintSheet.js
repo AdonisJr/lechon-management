@@ -27,6 +27,7 @@ export default function PrintSheet({ business, title, day, range, groups, note }
           {g.balance != null && (
             <div className="pl"><span>Balance</span><b>{g.balance > 0 ? formatPesos(g.balance) : g.balance < 0 ? `Refund ${formatPesos(-g.balance)}` : 'Paid'}</b></div>
           )}
+          {g.extras && <div>{g.extras}</div>}
           <ul>
             {g.animals.map((a) => (
               <li key={a.code}>
