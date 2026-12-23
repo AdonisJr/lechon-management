@@ -4,6 +4,7 @@ import { getDb } from '@/server/db/client';
 import { getCustomer } from '@/server/services/customers';
 import { listBookings } from '@/server/services/bookings';
 import { formatPesos } from '@/lib/money';
+import { extrasText } from '@/lib/print';
 import Link from 'next/link';
 import { requirePage } from '@/server/session';
 import { removeCustomerAction, saveCustomerAction } from '../../../actions';
@@ -26,7 +27,7 @@ export default async function Customer({ params }) {
           <div className="list">
             {theirs.map((b) => (
               <Link key={b.id} href={`/app/bookings/${b.id}`}>
-                <span><b>{b.number}</b><br /><span className="muted">Pickup {formatDateTime(b.pickupAt)}{b.status === 'cancelled' ? ', cancelled' : ''}</span>{b.what && <><br /><span className="small">{b.what}</span></>}</span>
+                <span><b>{b.number}</b><br /><span className="muted">Pickup {formatDateTime(b.pickupAt)}{b.status === 'cancelled' ? ', cancelled' : ''}</span>{b.what && <><br /><span className="small">{b.what}</span></>}{extrasText(b.extras, b.discountCentavos) && <><br /><span className="small muted">{extrasText(b.extras, b.discountCentavos)}</span></>}</span>
                 <span>{formatPesos(b.total)}</span>
               </Link>
             ))}

@@ -26,7 +26,8 @@ function lines(b) {
 export default async function Receipt({ params }) {
   await requirePage('bookings.manage');
   const [b, settings] = await Promise.all([loadBooking(params), getSettings(getDb())]);
-  const { total, paid, balance } = b.summary;
+  const { total, paid, balance, discount, subtotal } = b.summary;
+  const charges = b.status === 'cancelled' ? [] : b.charges.filter((c) => !c.removedAt);
   return (
     <>
       <div className="head noprint row">
@@ -53,8 +54,13 @@ export default async function Receipt({ params }) {
                   <td className="r">{l.n}</td><td className="r">{formatPesos(l.price * l.n)}</td>
                 </tr>
               ))}
+              {charges.map((c) => (
+                <tr key={`c${c.id}`}><td>{c.label}<br /><span className="muted">Extra charge</span></td><td className="r">1</td><td className="r">{formatPesos(c.amountCentavos)}</td></tr>
+              ))}
             </tbody>
             <tfoot>
+              {discount > 0 && <tr><td>Subtotal</td><td><br /></td><td className="r">{formatPesos(subtotal)}</td></tr>}
+              {discount > 0 && <tr><td>Discount</td><td><br /></td><td className="r">−{formatPesos(discount)}</td></tr>}
               <tr><th>Total</th><td><br /></td><th className="r">{formatPesos(total)}</th></tr>
               {b.payments.filter((p) => !p.voidedAt).map((p) => (
                 <tr key={p.id}><td>{p.kind === 'deposit' ? 'Deposit' : 'Paid'}, {p.method}, {formatDateTime(p.paidAt)}</td><td><br /></td><td className="r">−{formatPesos(p.amountCentavos)}</td></tr>

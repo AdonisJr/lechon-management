@@ -11,6 +11,7 @@ import { SESSION_COOKIE } from '@/server/session';
 import { logIn, logOut } from '@/server/services/auth';
 import * as bookings from '@/server/services/bookings';
 import * as catalog from '@/server/services/catalog';
+import * as charges from '@/server/services/charges';
 import * as customers from '@/server/services/customers';
 import { recordPayment } from '@/server/services/payments';
 import * as cooking from '@/server/services/cooking';
@@ -125,6 +126,7 @@ export const createBookingAction = async (fd) => run('bookings.manage', async (d
     customer: v.customerId ? { id: v.customerId } : { name: v.customerName, phone: v.customerPhone },
     pickupDay: v.pickupDay, pickupTime: v.pickupTime, notes: v.notes, items: v.items,
     deposit: v.deposit ? { amountCentavos: v.deposit, methodId: v.depositMethodId, reference: v.depositReference } : null,
+    charges: v.charges, discountCentavos: v.discount,
   }, { force: fd.get('force') === '1' });
   // Back to the list, which says it was saved and links to it.
   return { to: `/app/bookings?saved=${booking.id}&n=${encodeURIComponent(booking.number)}` };
@@ -139,6 +141,21 @@ export const updateItemAction = async (fd) => run('bookings.manage', async (db, 
   const { price, ...v } = read(fd, 'itemEdit');
   await bookings.updateItem(db, user, readId(fd.get('id')), { ...v, priceCentavos: price });
   return { message: 'Saved.' };
+});
+
+export const setDiscountAction = async (fd) => run('bookings.manage', async (db, user) => {
+  await charges.setDiscount(db, user, readId(fd.get('bookingId')), read(fd, 'discount').discount);
+  return { message: 'Discount saved.' };
+});
+
+export const addChargeAction = async (fd) => run('bookings.manage', async (db, user) => {
+  await charges.addCharge(db, user, readId(fd.get('bookingId')), read(fd, 'charge'));
+  return { message: 'Extra charge added.' };
+});
+
+export const removeChargeAction = async (fd) => run('bookings.manage', async (db, user) => {
+  await charges.removeCharge(db, user, readId(fd.get('id')));
+  return { message: 'Extra charge removed.' };
 });
 
 export const addItemAction = async (fd) => run('bookings.manage', async (db, user) => {

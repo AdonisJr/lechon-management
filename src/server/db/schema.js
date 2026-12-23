@@ -10,7 +10,7 @@ const time = () => timestamp({ withTimezone: true });
 const createdAt = () => time().notNull().defaultNow();
 const updatedAt = () => time().notNull().defaultNow().$onUpdate(() => new Date());
 
-export const roleEnum = pgEnum('role', ['admin', 'staff', 'front_desk']); // front_desk: bookings, customers and payments only
+export const roleEnum = pgEnum('role', ['admin', 'staff', 'front_desk']); // front_desk: bookings, customers, payments and the slaughterhouse
 export const serviceEnum = pgEnum('service_type', ['ORDER', 'LABOR']);
 export const bookingStatusEnum = pgEnum('booking_status', ['open', 'partially_completed', 'completed', 'cancelled']);
 export const animalRouteEnum = pgEnum('animal_route', ['slaughterhouse', 'storage']);
@@ -68,6 +68,7 @@ export const products = pgTable('products', {
   name: text().notNull(),
   description: text(),
   needsSlaughterhouse: boolean().notNull().default(true),
+  laborByWeight: boolean().notNull().default(false), // LABOR priced from the kilos with the rates in Settings (whole pig)
   cookingMinutes: integer().notNull(),
   active: boolean().notNull().default(true),
   createdAt: createdAt(),
@@ -120,6 +121,7 @@ export const bookings = pgTable('bookings', {
   pickupAt: time().notNull(),
   status: bookingStatusEnum().notNull().default('open'),
   notes: text(),
+  discountCentavos: integer().notNull().default(0), // a fixed amount off the whole booking
   createdBy: integer().notNull().references(() => users.id),
   cancelledAt: time(),
   cancelledBy: integer().references(() => users.id),
@@ -131,6 +133,22 @@ export const bookings = pgTable('bookings', {
   index('bookings_customer_idx').on(t.customerId),
   index('bookings_pickup_idx').on(t.pickupAt),
   index('bookings_booked_idx').on(t.bookedOn),
+  check('bookings_discount_valid', sql`${t.discountCentavos} >= 0`),
+]);
+
+// Extra charges on a booking, such as cooking the intestines. Removed ones are kept, marked, and not charged.
+export const bookingCharges = pgTable('booking_charges', {
+  id: id(),
+  bookingId: integer().notNull().references(() => bookings.id),
+  label: text().notNull(),
+  amountCentavos: integer().notNull(),
+  createdBy: integer().notNull().references(() => users.id),
+  createdAt: createdAt(),
+  removedAt: time(),
+  removedBy: integer().references(() => users.id),
+}, (t) => [
+  index('booking_charges_booking_idx').on(t.bookingId),
+  check('booking_charges_amount_positive', sql`${t.amountCentavos} > 0`),
 ]);
 
 // The price is copied from the package when booked, so later price changes never alter a booking.

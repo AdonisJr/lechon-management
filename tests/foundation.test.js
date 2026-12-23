@@ -39,13 +39,13 @@ test('staff are limited to their permissions', () => {
   assert.equal(can(null, 'dashboard.view'), false);
 });
 
-test('front desk sees Today, Bookings, Customers and Payments, and takes money', async () => {
+test('front desk sees Today, Bookings, Customers, Slaughterhouse and Payments, and takes money', async () => {
   const desk = { role: 'front_desk' };
-  for (const p of ['dashboard.view', 'bookings.manage', 'customers.manage', 'payments.record']) assert.equal(can(desk, p), true, p);
-  for (const p of ['slaughterhouse.manage', 'preparation.manage', 'cooking.manage', 'pickup.manage', 'reports.view', 'settings.manage', 'users.manage', 'bookings.cancel']) {
+  for (const p of ['dashboard.view', 'bookings.manage', 'customers.manage', 'payments.record', 'slaughterhouse.manage']) assert.equal(can(desk, p), true, p);
+  for (const p of ['preparation.manage', 'cooking.manage', 'pickup.manage', 'reports.view', 'settings.manage', 'users.manage', 'bookings.cancel']) {
     assert.equal(can(desk, p), false, p);
   }
-  assert.deepEqual(menu.filter((i) => !i.permission || can(desk, i.permission)).map((i) => i.label), ['Today', 'Bookings', 'Customers', 'Payments']);
+  assert.deepEqual(menu.filter((i) => !i.permission || can(desk, i.permission)).map((i) => i.label), ['Today', 'Bookings', 'Customers', 'Slaughterhouse', 'Payments']);
   assert.equal(can({ role: 'staff' }, 'reports.view'), true, 'staff still see Reports');
   assert.equal(can({ role: 'someone' }, 'dashboard.view'), false, 'an unknown role sees nothing');
   assert.equal(roleLabel('front_desk'), 'Front desk');

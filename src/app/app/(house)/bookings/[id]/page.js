@@ -21,7 +21,8 @@ export async function generateMetadata({ params }) {
 export default async function Booking({ params }) {
   const user = await requirePage('bookings.manage');
   const [b, methods] = await Promise.all([loadBooking(params), listPaymentMethods(getDb())]);
-  const { total, paid, balance, payment } = b.summary;
+  const { total, paid, balance, payment, extras, discount, subtotal } = b.summary;
+  const charges = b.charges.filter((c) => !c.removedAt);
   const open = b.status !== 'cancelled';
   const active = b.animals.filter((a) => a.status !== 'cancelled').length;
   const canPickup = can(user, 'pickup.manage');
@@ -142,7 +143,21 @@ export default async function Booking({ params }) {
                       </tr>
                     );
                   })}
+                  {charges.map((c) => (
+                    <tr key={`c${c.id}`} className="extra">
+                      <td><b>{c.label}</b><br /><span className="muted small">Extra charge, added by {c.by}</span></td>
+                      <td />
+                      <td className="r">{formatPesos(c.amountCentavos)}</td>
+                    </tr>
+                  ))}
                 </tbody>
+                {(extras > 0 || discount > 0) && (
+                  <tfoot>
+                    {discount > 0 && <tr><td colSpan={2}>Subtotal</td><td className="r">{formatPesos(subtotal)}</td></tr>}
+                    {discount > 0 && <tr><td colSpan={2}>Discount</td><td className="r">−{formatPesos(discount)}</td></tr>}
+                    <tr><th colSpan={2}>Total</th><th className="r">{formatPesos(total)}</th></tr>
+                  </tfoot>
+                )}
               </table>
             </div>
             {b.notes && <p><b>Notes:</b> {b.notes}</p>}

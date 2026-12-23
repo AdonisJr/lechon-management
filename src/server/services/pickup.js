@@ -10,6 +10,7 @@ import {
 import { UserError } from '../errors.js';
 import { setStatus } from './animals.js';
 import { audit } from './audit.js';
+import { chargesFor, totalsOf } from './charges.js';
 
 // Pickup (LCH-26): hand cooked animals to the customer one by one, and keep the booking's status in step.
 
@@ -49,10 +50,7 @@ async function savePhoto(tx, actor, bookingId, animalIds, image) {
   return photo.id;
 }
 
-const owedOn = async (tx, booking, items, herd) => {
-  const paid = await tx.select().from(payments).where(eq(payments.bookingId, booking.id));
-  return summarize({ status: booking.status, items, animals: herd, payments: paid }).balance;
-};
+const owedOn = async (tx, booking) => (await totalsOf(tx, booking)).balance;
 
 /**
  * Hand animals that are ready for pickup to the customer. Each animal is released on its own; the booking becomes
@@ -72,7 +70,7 @@ export async function release(db, actor, { bookingId, animalIds, collectedBy, no
         throw new UserError(`${a.code} is ${statusLabels[a.status].toLowerCase()}. Only animals ready for pickup can be released.`);
       }
     }
-    const owed = await owedOn(tx, booking, items, herd);
+    const owed = await owedOn(tx, booking);
     if (owed > 0 && !force) {
       throw new UserError(`${formatPesos(owed)} is still owed on ${booking.number}. Take the payment on this card first, or release anyway.`, { confirm: 'Release anyway' });
     }
@@ -216,7 +214,7 @@ export async function pickupQueue(db, { day: asked, q = '', after = '', before =
   const ids = [...new Set([...due.map((d) => d.id), ...handed.map((h) => h.bookingId)])];
   if (!ids.length) return { today, day, books: [], ready: [], waiting: [], collected: [] };
 
-  const [heads, items, herd, paid, notices, photos] = await Promise.all([
+  const [heads, items, herd, paid, notices, photos, charges] = await Promise.all([
     db.select({ booking: bookings, customerName: customers.name, customerPhone: customers.phone }).from(bookings)
       .innerJoin(customers, eq(customers.id, bookings.customerId)).where(inArray(bookings.id, ids)),
     db.select({ item: bookingItems, productName: products.name }).from(bookingItems)
@@ -228,6 +226,7 @@ export async function pickupQueue(db, { day: asked, q = '', after = '', before =
     db.select().from(payments).where(inArray(payments.bookingId, ids)),
     noticesFor(db, ids),
     photosFor(db, ids),
+    chargesFor(db, ids),
   ]);
   const books = heads.map(({ booking, customerName, customerPhone }) => {
     const lines = items.filter((i) => i.item.bookingId === booking.id);
@@ -237,10 +236,12 @@ export async function pickupQueue(db, { day: asked, q = '', after = '', before =
     });
     const summary = summarize({
       status: booking.status, items: lines.map((l) => l.item), animals: own, payments: paid.filter((p) => p.bookingId === booking.id),
+      charges: charges.filter((c) => c.bookingId === booking.id), discountCentavos: booking.discountCentavos,
     });
     const open = own.filter((a) => a.status !== 'collected');
     return {
       ...booking, customerName, customerPhone, summary,
+      charges: charges.filter((c) => c.bookingId === booking.id),
       animals: own,
       readyCount: own.filter((a) => a.status === 'ready_for_pickup').length,
       openCount: open.length,

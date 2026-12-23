@@ -1,16 +1,21 @@
 'use client';
 
 import { choosePackages, packageLabel } from '@/lib/catalog';
+import { laborPrice, laborRule } from '@/lib/labor';
 import { formatPesos, pesosInput } from '@/lib/money';
 
 /**
  * One booking line: one animal or item, with its product, ORDER or LABOR, package, kilos and price.
  * Controlled by its parent. Copy adds another line just like it, for several of the same.
+ * LABOR on a product priced by weight (the whole pig) fills the price from the kilos with `rates` from Settings.
  */
-export default function ItemFields({ item, index, products, onChange, onRemove, onCopy }) {
+export default function ItemFields({ item, index, products, rates, onChange, onRemove, onCopy }) {
   const product = products.find((p) => p.id === Number(item.productId));
   const offers = choosePackages(product, item.service);
   const key = `i${item.key}`;
+  const byWeight = (next) => next.service === 'LABOR' && Boolean(products.find((p) => p.id === Number(next.productId))?.laborByWeight);
+  const weighed = byWeight(item);
+  const priceFor = (kilos) => { const c = laborPrice(kilos, rates); return c === null ? '' : pesosInput(c); };
 
   // Picking a package fills in its kilos and price; staff can still change both.
   const pick = (patch) => {
@@ -23,6 +28,12 @@ export default function ItemFields({ item, index, products, onChange, onRemove, 
       const pkg = (products.find((p) => p.id === Number(next.productId))?.packages ?? []).find((p) => p.id === Number(next.packageId));
       next.kilos = pkg?.kilos != null ? String(pkg.kilos) : '';
       next.price = pkg ? pesosInput(pkg.priceCentavos) : '';
+    }
+    // Priced by weight: no package, keep the kilos typed, and work the price out from them.
+    if (byWeight(next) && ('productId' in patch || 'service' in patch)) {
+      next.packageId = '';
+      next.kilos = item.kilos;
+      next.price = priceFor(item.kilos);
     }
     onChange(next);
   };
@@ -56,20 +67,26 @@ export default function ItemFields({ item, index, products, onChange, onRemove, 
           <label htmlFor={`${key}-package`}>Package</label>
           <select id={`${key}-package`} value={item.packageId} onChange={(e) => pick({ packageId: e.target.value })}>
             {offers.map((p) => <option key={p.id} value={p.id}>{packageLabel(p, formatPesos)}</option>)}
-            <option value="">{offers.length ? 'Custom price' : 'No package set, enter a price'}</option>
+            <option value="">{weighed ? 'Priced by weight' : offers.length ? 'Custom price' : 'No package set, enter a price'}</option>
           </select>
         </>
       )}
       <div className="grid2">
         <div>
           <label htmlFor={`${key}-kilos`}>Kilos</label>
-          <input id={`${key}-kilos`} inputMode="decimal" value={item.kilos} placeholder="Optional" onChange={(e) => onChange({ ...item, kilos: e.target.value })} />
+          <input id={`${key}-kilos`} inputMode="decimal" value={item.kilos} placeholder={weighed ? 'Weigh it' : 'Optional'} required={weighed}
+            onChange={(e) => onChange(weighed ? { ...item, kilos: e.target.value, packageId: '', price: priceFor(e.target.value) } : { ...item, kilos: e.target.value })} />
         </div>
         <div>
           <label htmlFor={`${key}-price`}>Price, ₱</label>
           <input id={`${key}-price`} inputMode="decimal" value={item.price} required onChange={(e) => onChange({ ...item, price: e.target.value, packageId: item.packageId })} />
         </div>
       </div>
+      {weighed && (
+        <p className="muted small" style={{ margin: '6px 0 0' }}>
+          LABOR by weight: {laborRule(rates, formatPesos)}. The price fills in from the kilos; you can still change it.
+        </p>
+      )}
       <label htmlFor={`${key}-notes`}>Notes for this item</label>
       <input id={`${key}-notes`} value={item.notes} maxLength={300} placeholder="Optional, such as extra crispy" onChange={(e) => onChange({ ...item, notes: e.target.value })} />
     </fieldset>

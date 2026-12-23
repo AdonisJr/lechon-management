@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatPesos } from '@/lib/money';
+import { formatPesos, pesosInput } from '@/lib/money';
 import { getDb } from '@/server/db/client';
 import { listProducts } from '@/server/services/catalog';
 import { getSettings, listPaymentMethods } from '@/server/services/settings';
@@ -71,7 +71,7 @@ export default async function Settings() {
                     <span className={`pill${p.active ? ' y' : ' off'}`}>{p.active ? 'Can be booked' : 'Inactive'}</span>
                     <p className="muted" style={{ margin: '4px 0 0' }}>
                       Cooks {Math.floor(p.cookingMinutes / 60)} h{p.cookingMinutes % 60 ? ` ${p.cookingMinutes % 60} min` : ''}
-                      {p.needsSlaughterhouse ? ' · goes to the slaughterhouse' : ''}
+                      {p.needsSlaughterhouse ? ' · goes to the slaughterhouse' : ''}{p.laborByWeight ? ' · LABOR priced by weight' : ''}
                     </p>
                     <p style={{ margin: '4px 0 0' }}>{offered.length ? offered.map(offer).join(' · ') : <span className="muted">No package: price typed on each booking</span>}</p>
                   </div>
@@ -189,6 +189,13 @@ export default async function Settings() {
               <label htmlFor="slaughterDaysBefore">Slaughter how many days before pickup</label>
               <input id="slaughterDaysBefore" name="slaughterDaysBefore" type="number" min="0" max="7" step="1" defaultValue={values.slaughterDaysBefore} required style={{ maxWidth: 140 }} />
               <p className="muted">The slaughterhouse board warns when an animal is not delivered by then.</p>
+              <h3 style={{ margin: '18px 0 0' }}>LABOR priced by weight</h3>
+              <p className="muted" style={{ marginTop: 4 }}>For products set to LABOR priced by weight (the whole pig). Typing the kilos fills in the price; staff can still change it.</p>
+              <div className="grid3">
+                <div><label htmlFor="laborMinimum">Minimum, ₱</label><input id="laborMinimum" name="laborMinimum" inputMode="decimal" defaultValue={pesosInput(values.laborMinimumCentavos)} required /></div>
+                <div><label htmlFor="laborMinimumKilos">Up to, kg</label><input id="laborMinimumKilos" name="laborMinimumKilos" inputMode="decimal" defaultValue={values.laborMinimumKilos} required /></div>
+                <div><label htmlFor="laborPerKilo">Above that, ₱ per kilo</label><input id="laborPerKilo" name="laborPerKilo" inputMode="decimal" defaultValue={pesosInput(values.laborPerKiloCentavos)} required /></div>
+              </div>
             </Form>
           </section>
         </div>

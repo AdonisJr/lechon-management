@@ -7,7 +7,7 @@ import ItemFields from '../../ItemFields';
 
 const blank = () => ({ key: Date.now(), productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', notes: '' });
 
-export default function AddItem({ bookingId, products }) {
+export default function AddItem({ bookingId, products, rates }) {
   const router = useRouter();
   const [item, setItem] = useState(blank);
   const [answer, setAnswer] = useState(null);
@@ -27,7 +27,7 @@ export default function AddItem({ bookingId, products }) {
 
   return (
     <form onSubmit={submit}>
-      <ItemFields item={item} index={0} products={products} onChange={setItem} />
+      <ItemFields item={item} index={0} products={products} rates={rates} onChange={setItem} />
       {answer?.error && <p className="say bad" role="alert">{answer.error}</p>}
       {answer?.ok && <p className="say" role="status">{answer.message}</p>}
       <div className="actions"><button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Add to booking'}</button></div>

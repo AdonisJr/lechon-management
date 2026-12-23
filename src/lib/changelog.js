@@ -5,6 +5,18 @@
 
 export const changelog = [
   {
+    version: '1.4.0',
+    date: '2026-12-23',
+    title: 'LABOR price by weight, discounts and extra charges',
+    changes: [
+      'For a Whole pig on LABOR, typing the kilos fills in the price: ₱900 up to 25 kg, then ₱35 per kilo above that (26 kg is ₱910). The price can still be changed by hand. Admins can change these rates in Settings, and choose which products are priced this way.',
+      'A booking can have a discount: one fixed peso amount off the whole booking. It cannot be more than the booking costs.',
+      'A booking can have extra charges, such as cooking the intestines, for both ORDER and LABOR. They can be added or removed later on Change booking.',
+      'Totals and balances everywhere include extras and the discount. The booking page, receipt, timeline, bookings list, customer page, Pickup and printed lists show them.',
+      'Front desk can now use the Slaughterhouse page, to record delivery and tags when LABOR customers book after bringing their pig.',
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-22',
     title: 'Booking timeline, pickup time filters and printed lists',

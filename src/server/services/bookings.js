@@ -3,13 +3,14 @@ import { atSlaughterhouse, initialStatus, isUntouched, routeFor } from '../../li
 import { progress, summarize } from '../../lib/bookings.js';
 import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
 import {
-  animalStatusHistory, animals, bookingCounters, bookingItems, bookings, customers, packages, paymentMethods,
+  animalStatusHistory, animals, bookingCharges, bookingCounters, bookingItems, bookings, customers, packages, paymentMethods,
   payments, products, slaughterhouseRecords, slaughterhouses, users,
 } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { setStatus } from './animals.js';
 import { leaveSlots, runsFor } from './cooking.js';
 import { audit } from './audit.js';
+import { chargesFor, checkDiscount, totalsOf } from './charges.js';
 import { phoneKey, saveCustomer } from './customers.js';
 import { addPayment } from './payments.js';
 import { noticesFor, photosFor } from './pickup.js';
@@ -67,10 +68,11 @@ async function insertItems(tx, actor, bookingId, priced) {
 
 /**
  * Take a booking. customer is { id } for an existing customer or { name, phone } for a new one.
- * Everything is saved together, or nothing is.
+ * charges are extras such as [{ label: 'Cook the intestines', amountCentavos: 30000 }]; discountCentavos is a fixed
+ * amount off the whole booking. Everything is saved together, or nothing is.
  */
 export async function createBooking(db, actor, input, { force = false } = {}) {
-  const { customer, pickupDay, pickupTime, notes, items, deposit } = input;
+  const { customer, pickupDay, pickupTime, notes, items, deposit, charges = [], discountCentavos = 0 } = input;
   if (!items.length) throw new UserError('Add at least one item.');
   return db.transaction(async (tx) => {
     let customerId = customer.id;
@@ -89,13 +91,20 @@ export async function createBooking(db, actor, input, { force = false } = {}) {
       customerId, bookedOn, pickupAt: manilaMoment(pickupDay, pickupTime), notes: notes ?? null, createdBy: actor.id,
     }).returning();
     await insertItems(tx, actor, booking.id, priced);
+    if (charges.length) {
+      await tx.insert(bookingCharges).values(charges.map((c) => ({ bookingId: booking.id, label: c.label, amountCentavos: c.amountCentavos, createdBy: actor.id })));
+    }
+    if (discountCentavos) {
+      checkDiscount(discountCentavos, (await totalsOf(tx, booking)).subtotal);
+      await tx.update(bookings).set({ discountCentavos }).where(eq(bookings.id, booking.id));
+    }
 
     if (deposit?.amountCentavos) {
       await addPayment(tx, actor, booking.id, { ...deposit, kind: 'deposit' });
     }
     await audit(tx, {
       actor, action: 'create', module: 'bookings', recordId: booking.id,
-      after: { number: booking.number, customerId, pickupAt: booking.pickupAt, items },
+      after: { number: booking.number, customerId, pickupAt: booking.pickupAt, items, charges, discountCentavos },
     });
     return booking;
   });
@@ -120,7 +129,9 @@ export async function getBooking(db, id) {
       .innerJoin(slaughterhouses, eq(slaughterhouses.id, slaughterhouseRecords.slaughterhouseId))
       .where(and(inArray(slaughterhouseRecords.animalId, herdIds), isNull(slaughterhouseRecords.voidedAt)))
     : [];
-  const [preps, runs, notices, photos] = await Promise.all([prepRecordsFor(db, herdIds), runsFor(db, herdIds), noticesFor(db, [id]), photosFor(db, [id])]);
+  const [preps, runs, notices, photos, charges] = await Promise.all([
+    prepRecordsFor(db, herdIds), runsFor(db, herdIds), noticesFor(db, [id]), photosFor(db, [id]), chargesFor(db, [id], { removed: true }),
+  ]);
   const history = herdIds.length
     ? await db.select({ entry: animalStatusHistory, by: users.name }).from(animalStatusHistory)
       .leftJoin(users, eq(users.id, animalStatusHistory.userId))
@@ -152,14 +163,19 @@ export async function getBooking(db, id) {
     payments: paid.map(({ payment, method, receivedByName }) => ({ ...payment, method, receivedByName })),
     notices, // times the customer was told the order is ready
     photos, // of whoever collected, for the timeline
+    charges, // extras such as cooking the intestines; removed ones are marked and not charged
   };
   return { ...result, summary: summarize(result) };
 }
 
-// What a booking costs (animals not removed) and what was paid (payments not voided), for use inside queries on bookings.
-const totalSql = () => sql`coalesce((select sum(${bookingItems.unitPriceCentavos} * (select count(*) from ${animals}
+// What a booking costs and what was paid (payments not voided), for use inside queries on bookings. The same rule as
+// summarize in lib/bookings.js: animals not removed, plus extra charges (not on a cancelled booking), less the discount.
+const totalSql = () => sql`greatest(0, coalesce((select sum(${bookingItems.unitPriceCentavos} * (select count(*) from ${animals}
       where ${animals.bookingItemId} = ${bookingItems.id} and ${animals.status} <> 'cancelled'))
-    from ${bookingItems} where ${bookingItems.bookingId} = ${bookings.id}), 0)`.mapWith(Number);
+    from ${bookingItems} where ${bookingItems.bookingId} = ${bookings.id}), 0)
+  + case when ${bookings.status} = 'cancelled' then 0 else coalesce((select sum(${bookingCharges.amountCentavos}) from ${bookingCharges}
+      where ${bookingCharges.bookingId} = ${bookings.id} and ${bookingCharges.removedAt} is null), 0) end
+  - ${bookings.discountCentavos})`.mapWith(Number);
 const paidSql = () => sql`coalesce((select sum(${payments.amountCentavos}) from ${payments}
     where ${payments.bookingId} = ${bookings.id} and ${payments.voidedAt} is null), 0)`.mapWith(Number);
 
@@ -229,6 +245,10 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
       left join ${slaughterhouses} on ${slaughterhouses.id} = ${slaughterhouseRecords.slaughterhouseId}
       where ${bookingItems.bookingId} = ${bookings.id})`;
 
+  // Extra charges still on the booking, such as cooking the intestines.
+  const extras = sql`(select coalesce(json_agg(json_build_object('label', ${bookingCharges.label}, 'amountCentavos', ${bookingCharges.amountCentavos}) order by ${bookingCharges.id}), '[]'::json)
+      from ${bookingCharges} where ${bookingCharges.bookingId} = ${bookings.id} and ${bookingCharges.removedAt} is null)`;
+
   const base = () => db.select({ n: count() }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where);
   const [{ n }] = await base();
   const pages = Math.max(1, Math.ceil(n / size));
@@ -236,11 +256,16 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
   const rows = await db.select({
     id: bookings.id, number: bookings.number, status: bookings.status, pickupAt: bookings.pickupAt, bookedOn: bookings.bookedOn,
     customerId: customers.id, customerName: customers.name, customerPhone: customers.phone, total, paid, what, herd,
+    extras, discountCentavos: bookings.discountCentavos,
   }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where)
     .orderBy(upcoming ? asc(bookings.pickupAt) : desc(bookings.pickupAt), desc(bookings.id))
     .limit(size).offset((current - 1) * size);
   return {
-    rows: rows.map((r) => ({ ...r, herd: typeof r.herd === 'string' ? JSON.parse(r.herd) : r.herd ?? [], balance: r.total - r.paid })),
+    rows: rows.map((r) => ({
+      ...r, balance: r.total - r.paid,
+      herd: typeof r.herd === 'string' ? JSON.parse(r.herd) : r.herd ?? [],
+      extras: typeof r.extras === 'string' ? JSON.parse(r.extras) : r.extras ?? [],
+    })),
     total: n, page: current, pages, perPage: size,
     from: n ? (current - 1) * size + 1 : 0, to: Math.min(current * size, n),
   };
