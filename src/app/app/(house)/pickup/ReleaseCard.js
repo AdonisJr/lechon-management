@@ -34,6 +34,7 @@ export default function ReleaseCard({ book, methods = [], canPay = false }) {
 
       <p className={`money small ${owed ? 'owed' : ''}`}>
         {owed ? <><b>{book.owed} still owed</b> · paid {book.paid} of {book.total}</> : <>{book.payment} · {book.total}</>}
+        {book.extras && <><br /><span className="muted">{book.extras}</span></>}
       </p>
 
       {owed && canPay && (

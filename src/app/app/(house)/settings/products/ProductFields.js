@@ -12,6 +12,11 @@ export default function ProductFields({ product = {} }) {
         <input type="checkbox" name="needsSlaughterhouse" defaultChecked={product.needsSlaughterhouse ?? true} />
         Goes through the slaughterhouse
       </label>
+      <label className="check">
+        <input type="checkbox" name="laborByWeight" defaultChecked={product.laborByWeight ?? false} />
+        LABOR priced by weight
+      </label>
+      <p className="muted" style={{ marginTop: 0 }}>When on, typing the kilos for LABOR fills in the price from the rates in Settings, such as for a whole pig. Staff can still change it.</p>
     </>
   );
 }

@@ -1,10 +1,10 @@
 import { and, count, desc, eq, gte, ilike, isNull, lt, or, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { summarize } from '../../lib/bookings.js';
 import { addDays, manilaDay, manilaMoment } from '../../lib/manila.js';
-import { animals, bookingItems, bookings, customers, paymentMethods, payments, users } from '../db/schema.js';
+import { bookings, customers, paymentMethods, payments, users } from '../db/schema.js';
 import { UserError } from '../errors.js';
 import { audit } from './audit.js';
+import { totalsOf } from './charges.js';
 import { photosFor } from './pickup.js';
 
 /**
@@ -18,11 +18,7 @@ export async function addPayment(tx, actor, bookingId, { amountCentavos, methodI
   const [method] = await tx.select().from(paymentMethods).where(eq(paymentMethods.id, methodId));
   if (!method?.active) throw new UserError('Pick a payment method that is offered.');
 
-  const items = await tx.select().from(bookingItems).where(eq(bookingItems.bookingId, bookingId));
-  const herd = await tx.select({ bookingItemId: animals.bookingItemId, status: animals.status }).from(animals)
-    .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId)).where(eq(bookingItems.bookingId, bookingId));
-  const paid = await tx.select().from(payments).where(eq(payments.bookingId, bookingId));
-  const { balance } = summarize({ status: booking.status, items, animals: herd, payments: paid });
+  const { balance } = await totalsOf(tx, booking);
   if (amountCentavos > balance) {
     throw new UserError(balance > 0 ? `That is more than the ${(balance / 100).toLocaleString('en-PH')} pesos still owed.` : 'Nothing is owed on this booking.');
   }

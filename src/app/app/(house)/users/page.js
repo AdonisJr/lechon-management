@@ -14,7 +14,7 @@ export default async function Users() {
   const people = await listUsers(getDb());
   return (
     <>
-      <div className="head"><h1>Users</h1><p>Each person has a role: Staff run the work, Front desk takes bookings and payments, and Admins can also change settings and users.</p></div>
+      <div className="head"><h1>Users</h1><p>Each person has a role: Staff run the work, Front desk takes bookings, payments and slaughterhouse tags, and Admins can also change settings and users.</p></div>
       <div className="body cols">
         <section className="list">
           {people.map((u) => (

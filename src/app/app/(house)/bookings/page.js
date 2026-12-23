@@ -4,7 +4,7 @@ import { statusLabels } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
 import { formatDay, formatTime, isDay, manilaDay } from '@/lib/manila';
 import { formatPesos } from '@/lib/money';
-import { byBooking } from '@/lib/print';
+import { byBooking, extrasText } from '@/lib/print';
 import { readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
 import { PAGE_SIZES, listBookings } from '@/server/services/bookings';
@@ -79,6 +79,7 @@ export default async function Bookings({ searchParams }) {
   // The printed list: this page's bookings, each animal still on it.
   const printed = byBooking(list.rows.flatMap((b) => b.herd.filter((a) => a.status !== 'cancelled' || b.status === 'cancelled').map((a) => ({
     bookingId: b.id, number: b.number, customer: b.customerName, phone: b.customerPhone, pickupAt: b.pickupAt, balance: b.status === 'cancelled' ? null : b.balance,
+    extras: extrasText(b.extras, b.discountCentavos),
     code: a.code, tag: a.tag, product: a.product, kilos: a.kilos, service: a.service, status: a.status,
   }))));
   const printRange = [filters.pickupDay ? `Pickup ${formatDay(filters.pickupDay)}` : view === 'upcoming' ? 'Pickup from today on' : null, timeRangeLabel(filters)].filter(Boolean).join(' · ');
@@ -149,6 +150,13 @@ export default async function Bookings({ searchParams }) {
                   <span className={`pill${statusPill[b.status]}`}>{bookingStatusLabels[b.status]}</span>
                   <PayBadge b={b} />
                 </span>
+                {(b.extras.length > 0 || b.discountCentavos > 0) && (
+                  <span className="sub">
+                    {b.extras.map((x) => `+ ${x.label} ${formatPesos(x.amountCentavos)}`).join(', ')}
+                    {b.extras.length > 0 && b.discountCentavos > 0 ? ' · ' : ''}
+                    {b.discountCentavos > 0 ? `Discount ${formatPesos(b.discountCentavos)}` : ''}
+                  </span>
+                )}
               </span>
               <span className="herd">
                 {b.herd.map((a) => (

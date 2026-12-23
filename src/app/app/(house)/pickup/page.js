@@ -3,7 +3,7 @@ import { kindOf, statusLabels } from '@/lib/animals';
 import { addDays, formatDay, formatTime, isDay, manilaDay } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { can } from '@/lib/permissions';
-import { byBooking } from '@/lib/print';
+import { byBooking, extrasText } from '@/lib/print';
 import { readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
 import { pickupQueue } from '@/server/services/pickup';
@@ -41,7 +41,7 @@ export default async function Pickup({ searchParams }) {
   // Plain values for the client cards.
   const card = (b) => ({
     id: b.id, number: b.number, customerName: b.customerName, customerPhone: b.customerPhone,
-    pickup: when(b.pickupAt), late: b.late, dueToday: b.dueToday,
+    pickup: when(b.pickupAt), late: b.late, dueToday: b.dueToday, extras: extrasText(b.charges, b.discountCentavos),
     balance: b.summary.balance, owed: formatPesos(b.summary.balance), owedInput: pesosInput(Math.max(b.summary.balance, 0)), readyCount: b.readyCount, paid: formatPesos(b.summary.paid), total: formatPesos(b.summary.total), payment: b.summary.payment,
     animals: b.animals.map((a) => ({
       id: a.id, code: a.code, status: a.status, label: statusLabels[a.status],
@@ -134,6 +134,7 @@ export default async function Pickup({ searchParams }) {
         <PrintSheet business={settings.businessName} title="Pickup" day={formatDay(day)} range={[timeRangeLabel(range), q ? `matching "${q}"` : ''].filter(Boolean).join(' · ')}
           groups={byBooking(books.flatMap((b) => b.animals.map((a) => ({
             bookingId: b.id, number: b.number, customer: b.customerName, phone: b.customerPhone, pickupAt: b.pickupAt, balance: b.summary.balance,
+            extras: extrasText(b.charges, b.discountCentavos),
             code: a.code, tag: a.tag, product: a.productName, kilos: a.kilos, service: a.service, status: a.status,
           }))))} />
       </div>

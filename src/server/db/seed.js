@@ -9,7 +9,7 @@ export async function seed(db) {
     if (!(await tx.select().from(products).limit(1)).length) {
       // Cooking times are starting guesses; admins set the real ones in Settings.
       const rows = await tx.insert(products).values([
-        { name: 'Whole pig', cookingMinutes: 240, needsSlaughterhouse: true },
+        { name: 'Whole pig', cookingMinutes: 240, needsSlaughterhouse: true, laborByWeight: true },
         { name: 'Pork belly', cookingMinutes: 120, needsSlaughterhouse: false },
         { name: 'Kambing', cookingMinutes: 180, needsSlaughterhouse: true },
         { name: 'Turkey', cookingMinutes: 180, needsSlaughterhouse: false },

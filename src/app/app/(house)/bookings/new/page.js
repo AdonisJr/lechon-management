@@ -1,7 +1,7 @@
 import { manilaDay } from '@/lib/manila';
 import { getDb } from '@/server/db/client';
 import { listProducts } from '@/server/services/catalog';
-import { listPaymentMethods } from '@/server/services/settings';
+import { getSettings, listPaymentMethods } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
 import NewBooking from './NewBooking';
 
@@ -10,7 +10,8 @@ export const metadata = { title: 'New booking' };
 export default async function NewBookingPage() {
   await requirePage('bookings.manage');
   const db = getDb();
-  const [products, methods] = await Promise.all([listProducts(db), listPaymentMethods(db)]);
+  const [products, methods, settings] = await Promise.all([listProducts(db), listPaymentMethods(db), getSettings(db)]);
+  const { laborMinimumCentavos, laborMinimumKilos, laborPerKiloCentavos } = settings;
   const strip = ({ createdAt, updatedAt, ...rest }) => rest;
   return (
     <>
@@ -19,6 +20,7 @@ export default async function NewBookingPage() {
         products={products.filter((p) => p.active).map((p) => ({ ...strip(p), packages: p.packages.map(strip) }))}
         methods={methods.filter((m) => m.active)}
         today={manilaDay()}
+        rates={{ laborMinimumCentavos, laborMinimumKilos, laborPerKiloCentavos }}
       />
     </>
   );

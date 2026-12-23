@@ -488,3 +488,8 @@ details.earlier input{max-width:220px}
 }
 .filters .timepair{grid-column:span 2}
 .filters .timepair label{margin:10px 0 0;font-weight:700;font-size:14px;color:var(--ink);gap:6px}
+/* Extras on a booking: charge rows on the new booking form and the edit page */
+.chargerow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.chargerow .btn{min-height:44px}
+.chargeline{display:flex;justify-content:space-between;align-items:center;gap:10px}
+@media(max-width:600px){.chargerow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.chargerow>div:first-child{grid-column:1/-1}}

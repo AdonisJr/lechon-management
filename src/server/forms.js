@@ -40,6 +40,18 @@ const item = z.object({
   price: pesos('each price'),
   notes: optional('Item notes', 300),
 }).transform(({ price, ...rest }) => ({ ...rest, priceCentavos: price }));
+// An extra charge on a booking, such as cooking the intestines.
+const charge = z.object({
+  label: text('What the extra charge is for', 80),
+  amount: pesos('the extra charge').refine((n) => n === null || n > 0, 'An extra charge must be more than zero.'),
+}).transform(({ amount, ...rest }) => ({ ...rest, amountCentavos: amount }));
+// A fixed discount in pesos; blank is none.
+const discount = z.preprocess(blank, z.string().trim()).transform((v, c) => {
+  if (!v) return 0;
+  const n = parsePesos(v);
+  if (n === null) c.addIssue({ code: 'custom', message: 'Enter the discount in pesos, for example 100.' });
+  return n;
+});
 const json = (schema) => z.string().transform((v, c) => {
   try { return JSON.parse(v); } catch { c.addIssue({ code: 'custom', message: 'The form could not be read. Reload the page.' }); return z.NEVER; }
 }).pipe(schema);
@@ -59,6 +71,7 @@ const schemas = {
     cookingMinutes: z.coerce.number({ message: 'Cooking time must be a number.' }).int('Cooking time must be whole minutes.')
       .min(1, 'Cooking time must be at least 1 minute.').max(1440, 'Cooking time cannot be over 24 hours.'),
     needsSlaughterhouse: box,
+    laborByWeight: box,
   }),
   package: z.object({
     service: z.enum(['ORDER', 'LABOR'], { message: 'Pick ORDER or LABOR.' }),
@@ -79,7 +92,10 @@ const schemas = {
     requireFullPaymentBeforePickup: box,
     slaughterDaysBefore: z.coerce.number({ message: 'Days before pickup must be a number.' }).int('Use whole days.')
       .min(0, 'Use 0 or more days.').max(7, 'Use 7 days or fewer.'),
-  }),
+    laborMinimum: pesos('the LABOR minimum'),
+    laborMinimumKilos: z.coerce.number({ message: 'Kilos for the minimum must be a number.' }).positive('Kilos for the minimum must be above 0.').max(1000, 'Use 1000 kg or fewer.'),
+    laborPerKilo: pesos('the LABOR price per kilo'),
+  }).transform(({ laborMinimum, laborPerKilo, ...rest }) => ({ ...rest, laborMinimumCentavos: laborMinimum, laborPerKiloCentavos: laborPerKilo })),
   slaughterhouse: z.object({ name: text('Name', 80), address: optional('Address', 200), contactNumber: optional('Contact number', 40) }),
   step: z.object({
     to: z.enum(['delivered', 'received', 'slaughtered', 'ready_for_retrieval', 'retrieved', 'in_storage'], { message: 'Refresh the page and try again.' }),
@@ -150,11 +166,15 @@ const schemas = {
     }),
     depositMethodId: optionalId,
     depositReference: optional('Reference', 80),
+    charges: z.preprocess((v) => v ?? '[]', json(z.array(charge).max(20, 'A booking can have at most 20 extra charges.'))),
+    discount,
   }).superRefine((v, c) => {
     if (!v.customerId && !v.customerName) c.addIssue({ code: 'custom', message: 'Pick a customer or enter a new one.' });
     if (v.deposit && !v.depositMethodId) c.addIssue({ code: 'custom', message: 'Pick how the deposit was paid.' });
   }),
   bookingDetails: z.object(pickup),
+  discount: z.object({ discount }),
+  charge,
   item,
   itemEdit: z.object({ kilos, price: pesos('the price'), notes: optional('Item notes', 300) }),
   payment: z.object({
