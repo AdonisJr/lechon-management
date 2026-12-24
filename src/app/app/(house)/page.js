@@ -122,31 +122,25 @@ export default async function Today() {
             <a className="stat stone" href="/app/slaughterhouse?stage=at">
               <div className="k">At slaughterhouse</div>
               <div className="v">{sh.at}</div>
-              <div className="note">Delivered, tagged or slaughtered</div>
+              <div className="note">Delivered, waiting to be retrieved</div>
               <span className="ico"><Icon name="clock" size={22} /></span>
             </a>
-            <a className="stat mint" href="/app/slaughterhouse?stage=ready">
-              <div className="k">Ready to retrieve</div>
-              <div className="v">{sh.ready}</div>
-              <div className="note">{sh.retrieved} retrieved today</div>
+            <a className="stat mint" href="/app/slaughterhouse?stage=retrieved">
+              <div className="k">Retrieved today</div>
+              <div className="v">{sh.retrieved}</div>
+              <div className="note">Now waiting for preparation</div>
               <span className="ico"><Icon name="pickup" size={22} /></span>
             </a>
           </section>
         )}
 
         {prep && (
-          <section className={`stats${cooking === null ? ' three' : ''}`} aria-label="Preparation and cooking">
+          <section className={`stats${cooking === null ? '' : ' three'}`} aria-label="Preparation and cooking">
             <a className={`stat ${prep.late ? 'fire' : 'amber'}`} href="/app/preparation?stage=waiting">
               <div className="k">Awaiting preparation</div>
               <div className="v">{prep.waiting}</div>
               <div className="note">{prep.late ? <span className="dn">{prep.late} late to cook</span> : 'Retrieved or in storage'}</div>
               <span className="ico"><Icon name="preparation" size={22} /></span>
-            </a>
-            <a className="stat stone" href="/app/preparation?stage=preparing">
-              <div className="k">Preparing</div>
-              <div className="v">{prep.preparing}</div>
-              <div className="note">Started, not finished</div>
-              <span className="ico"><Icon name="clock" size={22} /></span>
             </a>
             <a className="stat mint" href="/app/preparation?stage=prepared">
               <div className="k">Prepared</div>

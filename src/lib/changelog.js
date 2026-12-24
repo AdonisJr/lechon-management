@@ -5,6 +5,16 @@
 
 export const changelog = [
   {
+    version: '1.4.2',
+    date: '2026-12-24',
+    title: 'Shorter slaughterhouse and preparation steps',
+    changes: [
+      'Slaughterhouse: after Mark delivered, the next button is Mark retrieved. Record tag, Mark slaughtered and Ready to retrieve are gone. The tag can be typed when delivering, or when retrieving if it was not known yet.',
+      'Preparation: animals wait after they are retrieved, then Mark prepared makes them ready for a cooking slot. Start preparing and the Preparing tab are gone.',
+      'Animals already partway through the old steps move on with the same buttons.',
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-24',
     title: 'Simpler customer box on New booking',

@@ -9,7 +9,6 @@ import Form from '../../Form';
 const empty = {
   deliver: 'Nothing waiting for delivery.',
   at: 'No animals at the slaughterhouse.',
-  ready: 'Nothing ready to retrieve.',
   retrieved: 'Nothing retrieved yet today.',
 };
 
@@ -56,12 +55,13 @@ function Step({ card, houses }) {
       </details>
     );
   }
-  if (next.to === 'received') {
+  if (next.to === 'retrieved' && !card.tag) {
+    // No tag was typed at delivery: it can be added while retrieving.
     return (
-      <Form action={slaughterStepAction} submit="Save tag" className="inline">
+      <Form action={slaughterStepAction} submit={next.action} className="inline">
         {hidden}
-        <label htmlFor={`t${card.id}`}>Slaughterhouse tag number</label>
-        <input id={`t${card.id}`} name="tagNumber" required maxLength={30} autoComplete="off" inputMode="text" />
+        <label htmlFor={`t${card.id}`}>Tag number</label>
+        <input id={`t${card.id}`} name="tagNumber" maxLength={30} autoComplete="off" placeholder="Optional" />
       </Form>
     );
   }
@@ -74,8 +74,8 @@ export default function Board({ tab, cards, houses, filtered }) {
   const [answer, setAnswer] = useState(null);
   const [pending, start] = useTransition();
 
-  // Tags are one at a time; everything else can be done for several animals at the same step.
-  const bulkable = (c) => c.next && c.next.to !== 'received';
+  // Several animals at the same step can be moved together; tags are typed one card at a time.
+  const bulkable = (c) => !!c.next;
   const chosen = cards.filter((c) => picked.includes(c.id));
   const to = chosen[0]?.next.to;
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
