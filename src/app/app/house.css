@@ -175,6 +175,14 @@ fieldset.item{margin:0}
 .found button{text-align:left;min-height:50px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;cursor:pointer}
 .found button:hover{border-color:var(--e2)}
 .chosen{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:var(--amber);border:1px solid var(--amber-line);border-radius:14px}
+/* customer dropdown on New booking */
+.suggestwrap{position:relative}
+.suggest{position:absolute;z-index:30;top:100%;left:0;width:max(100%,280px);max-width:calc(100vw - 32px);margin:4px 0 0;padding:6px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(60,30,10,.16)}
+.suggestwrap:last-child .suggest{left:auto;right:0}
+.suggest li{padding:10px 12px;border-radius:10px;cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.suggest li:hover,.suggest li.on{background:var(--amber)}
+.suggest .suggesthead{min-height:0;padding:4px 12px 6px;font-size:.85em;color:var(--soft);cursor:default}
+.suggest .suggesthead:hover{background:none}
 
 /* An animal, like a pit card: code chip, what it is, and a glowing progress bar */
 .animal{padding:14px 16px;margin-bottom:10px;border:1px solid var(--line);border-radius:14px;background:#fffcf7;container-type:inline-size}
