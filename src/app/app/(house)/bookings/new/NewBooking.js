@@ -15,9 +15,11 @@ export default function NewBooking({ products, methods, today, rates }) {
   const [pending, start] = useTransition();
   const [answer, setAnswer] = useState(null);
   const [customer, setCustomer] = useState(null); // { id, name, phone } once picked
-  const [isNew, setIsNew] = useState(false);
-  const [search, setSearch] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [found, setFound] = useState([]);
+  const [open, setOpen] = useState(null); // 'name' or 'phone': where the dropdown shows
+  const [active, setActive] = useState(-1);
   const [pickupDay, setPickupDay] = useState(today);
   const [items, setItems] = useState(() => [blank()]);
   const [charges, setCharges] = useState([]); // extras such as cooking the intestines
@@ -31,12 +33,35 @@ export default function NewBooking({ products, methods, today, rates }) {
   const setCharge = (key, patch) => setCharges(charges.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   const unpriced = items.some((i) => i.productId && parsePesos(i.price) === null);
 
-  function find(q) {
-    setSearch(q);
+  // Name and phone are always typed in; more than 2 letters looks for a customer already on file.
+  // The matches open as a dropdown under the field being typed in.
+  function find(q, field) {
     clearTimeout(timer.current);
-    if (q.trim().length < 2) return setFound([]);
+    setOpen(field); setActive(-1);
+    if (q.trim().length < 3) return setFound([]);
     timer.current = setTimeout(async () => setFound((await findCustomersAction(q)).rows ?? []), 250);
   }
+  const pick = (c) => { setCustomer(c); setName(c.name); setPhone(c.phone ?? ''); setFound([]); setOpen(null); };
+  const unpick = () => { setCustomer(null); setName(''); setPhone(''); setFound([]); };
+  const shown = (field) => !customer && open === field && found.length > 0;
+  function keys(event, field) {
+    if (!shown(field)) return;
+    if (event.key === 'ArrowDown') { event.preventDefault(); setActive((active + 1) % found.length); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((active - 1 + found.length) % found.length); }
+    else if (event.key === 'Enter' && active >= 0) { event.preventDefault(); pick(found[active]); }
+    else if (event.key === 'Escape') setOpen(null);
+  }
+  const dropdown = (field) => shown(field) && (
+    <ul className="suggest" role="listbox" id={`${field}-matches`}>
+      <li className="suggesthead">Already a customer? Tap to use them</li>
+      {found.map((c, i) => (
+        <li key={c.id} role="option" aria-selected={i === active} className={i === active ? 'on' : undefined}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
+          <b>{c.name}</b> <span className="muted">{c.phone ?? 'No phone'}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   function submit(event) {
     event.preventDefault();
@@ -55,33 +80,31 @@ export default function NewBooking({ products, methods, today, rates }) {
     <form onSubmit={submit} className="body" style={{ maxWidth: 760 }}>
       <section>
         <h2>Customer</h2>
-        {customer ? (
-          <div className="chosen">
-            <span><b>{customer.name}</b><br /><span className="muted">{customer.phone ?? 'No phone'}</span></span>
-            <button type="button" className="btn ghost" onClick={() => { setCustomer(null); setSearch(''); setFound([]); }}>Change</button>
+        <div className="grid2">
+          <div className="suggestwrap">
+            <label htmlFor="customerName">Name</label>
+            <input id="customerName" name="customerName" required maxLength={100} autoComplete="off" value={name} readOnly={!!customer}
+              role="combobox" aria-expanded={!!shown('name')} aria-controls="name-matches"
+              onChange={(e) => { setName(e.target.value); find(e.target.value, 'name'); }}
+              onKeyDown={(e) => keys(e, 'name')} onFocus={() => setOpen('name')} onBlur={() => setOpen(null)} />
+            {dropdown('name')}
           </div>
-        ) : isNew ? (
-          <>
-            <div className="grid2">
-              <div><label htmlFor="customerName">Name</label><input id="customerName" name="customerName" required maxLength={100} autoComplete="off" /></div>
-              <div><label htmlFor="customerPhone">Phone</label><input id="customerPhone" name="customerPhone" type="tel" maxLength={40} /></div>
-            </div>
-            <p><button type="button" className="btn ghost" onClick={() => setIsNew(false)}>Find an existing customer instead</button></p>
-          </>
+          <div className="suggestwrap">
+            <label htmlFor="customerPhone">Phone</label>
+            <input id="customerPhone" name="customerPhone" type="tel" maxLength={40} autoComplete="off" value={phone} readOnly={!!customer}
+              role="combobox" aria-expanded={!!shown('phone')} aria-controls="phone-matches"
+              onChange={(e) => { setPhone(e.target.value); find(e.target.value, 'phone'); }}
+              onKeyDown={(e) => keys(e, 'phone')} onFocus={() => setOpen('phone')} onBlur={() => setOpen(null)} />
+            {dropdown('phone')}
+          </div>
+        </div>
+        {customer ? (
+          <p className="chosen">
+            <span><span className="pill ok">Existing customer</span></span>
+            <button type="button" className="btn ghost" onClick={unpick}>Change</button>
+          </p>
         ) : (
-          <>
-            <label htmlFor="find">Search by name or phone</label>
-            <input id="find" type="search" value={search} onChange={(e) => find(e.target.value)} autoComplete="off" placeholder="Type at least 2 letters" />
-            <div className="found" aria-live="polite">
-              {found.map((c) => (
-                <button type="button" key={c.id} onClick={() => setCustomer(c)}>
-                  <b>{c.name}</b> <span className="muted">{c.phone ?? ''}</span>
-                </button>
-              ))}
-              {search.trim().length >= 2 && !found.length && <p className="muted">No match.</p>}
-            </div>
-            <p><button type="button" className="btn ghost" onClick={() => setIsNew(true)}>New customer</button></p>
-          </>
+          name.trim() && <p className="muted">New customer: saved with this booking, unless you pick one already on file.</p>
         )}
       </section>
 
