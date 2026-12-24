@@ -8,11 +8,10 @@ import Form from '../../Form';
 
 const empty = {
   waiting: 'Nothing waiting. Animals show up here once they are retrieved from the slaughterhouse or are in storage.',
-  preparing: 'Nothing is being prepared.',
   prepared: 'Nothing prepared yet.',
 };
 
-/** Who is preparing it: the person recording it, unless they pick someone else. */
+/** Who prepared it: the person recording it, unless they pick someone else. */
 function StaffPick({ staff, me, id }) {
   return (
     <>
@@ -34,39 +33,22 @@ function Hidden({ to, ids }) {
 }
 
 function Actions({ card, staff, me }) {
-  if (card.stage === 'waiting') {
-    return (
-      <>
-        <details className="more step">
-          <summary className="btn">Start preparing</summary>
-          <Form action={prepStepAction} submit="Start">
-            <Hidden to="preparing" ids={[card.id]} />
-            <div className="grid2">
-              <div><StaffPick staff={staff} me={me} id={`s${card.id}`} /></div>
-              <div>
-                <label htmlFor={`n${card.id}`}>Note</label>
-                <input id={`n${card.id}`} name="notes" maxLength={300} placeholder="Optional, such as thawing" />
-              </div>
-            </div>
-          </Form>
-        </details>
-        <Form action={prepStepAction} confirm={`Mark ${card.code} prepared? Start and finish are both saved as now, by you.`}>
-          <Hidden to="prepared" ids={[card.id]} />
-          <button className="btn ghost">Mark prepared</button>
-        </Form>
-      </>
-    );
-  }
-  if (card.stage === 'preparing') {
-    return (
-      <Form action={prepStepAction} submit="Finish" className="inline">
+  if (card.stage !== 'waiting') return null;
+  return (
+    <details className="more step">
+      <summary className="btn">Mark prepared</summary>
+      <Form action={prepStepAction} submit="Save prepared">
         <Hidden to="prepared" ids={[card.id]} />
-        <label htmlFor={`n${card.id}`}>Note when finished</label>
-        <input id={`n${card.id}`} name="notes" maxLength={300} placeholder="Optional" />
+        <div className="grid2">
+          <div><StaffPick staff={staff} me={me} id={`s${card.id}`} /></div>
+          <div>
+            <label htmlFor={`n${card.id}`}>Note</label>
+            <input id={`n${card.id}`} name="notes" maxLength={300} placeholder="Optional" />
+          </div>
+        </div>
       </Form>
-    );
-  }
-  return null;
+    </details>
+  );
 }
 
 export default function Board({ tab, cards, staff, me, filtered }) {
@@ -154,14 +136,7 @@ export default function Board({ tab, cards, staff, me, filtered }) {
           )}
           <span className="btns">
             <button type="button" className="btn ghost" onClick={() => { setPicked([]); setAnswer(null); }}>Clear</button>
-            {tab === 'waiting' ? (
-              <>
-                <button className="btn ghost" name="to" value="prepared" disabled={pending}>Mark prepared</button>
-                <button className="btn" name="to" value="preparing" disabled={pending}>{pending ? 'Saving…' : `Start (${picked.length})`}</button>
-              </>
-            ) : (
-              <button className="btn" name="to" value="prepared" disabled={pending}>{pending ? 'Saving…' : `Finish (${picked.length})`}</button>
-            )}
+            <button className="btn" name="to" value="prepared" disabled={pending}>{pending ? 'Saving…' : `Mark prepared (${picked.length})`}</button>
           </span>
           {answer?.error && <p className="say bad" role="alert" style={{ width: '100%' }}>{answer.error}</p>}
         </form>

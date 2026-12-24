@@ -92,13 +92,12 @@ export async function prepCounts(db) {
     .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
     .innerJoin(products, eq(products.id, bookingItems.productId))
     .where(and(live(), ...extra));
-  const [[waiting], [preparing], [prepared], [late]] = await Promise.all([
-    base([inArray(animals.status, awaitingPrep)]),
-    base([eq(animals.status, 'preparing')]),
+  const [[waiting], [prepared], [late]] = await Promise.all([
+    base([inArray(animals.status, prepStages.waiting.statuses)]),
     base([eq(animals.status, 'prepared')]),
-    base([inArray(animals.status, [...awaitingPrep, 'preparing']), sql`${cookBySql()} < ${new Date()}`]),
+    base([inArray(animals.status, prepStages.waiting.statuses), sql`${cookBySql()} < ${new Date()}`]),
   ]);
-  return { waiting: waiting.n, preparing: preparing.n, prepared: prepared.n, late: late.n };
+  return { waiting: waiting.n, prepared: prepared.n, late: late.n };
 }
 
 /** People who can be named as preparing an animal: everyone with an active account. */
@@ -106,13 +105,13 @@ export const prepStaff = (db) => db.select({ id: users.id, name: users.name }).f
   .where(eq(users.active, true)).orderBy(asc(users.name));
 
 /**
- * Start or finish preparing animals, such as 4 bellies started together.
- * Finishing an animal that was never started records the start and finish at the same time.
+ * Mark animals prepared, such as 4 bellies done together. The start and finish are recorded at the same time.
+ * An animal started before the preparing step was removed is finished instead.
  */
 export async function prepStep(db, actor, { animalIds, to, staffId, notes, at }) {
   const ids = [...new Set(animalIds)];
   if (!ids.length) throw new UserError('Pick at least one animal.');
-  if (to !== 'preparing' && to !== 'prepared') throw new UserError('Refresh the page and try again.');
+  if (to !== 'prepared') throw new UserError('Refresh the page and try again.');
   const when = at ?? new Date();
   if (when.getTime() > Date.now() + 5 * 60_000) throw new UserError('That time is in the future.');
   const note = notes?.trim() || null;

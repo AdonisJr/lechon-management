@@ -58,21 +58,26 @@ export function trail(animal) {
 }
 
 /**
- * Slaughterhouse and drop-off steps, in order. Each moves an animal one status forward and stamps a time
- * on its slaughterhouse record. Steps cannot be skipped.
+ * Slaughterhouse and drop-off steps. Each moves an animal forward and stamps a time on its slaughterhouse record.
+ * At the slaughterhouse there is one step: delivered, then retrieved. The tag is typed when delivering, or when
+ * retrieving if it was not known yet. Steps marked `old` are no longer offered: they are kept so animals already
+ * on them can still be retrieved, and so their history can be undone.
  */
 export const slaughterSteps = [
   { from: 'awaiting_delivery', to: 'delivered', route: 'slaughterhouse', action: 'Mark delivered', stamp: 'deliveredAt' },
-  { from: 'delivered', to: 'received', route: 'slaughterhouse', action: 'Record tag', stamp: 'receivedAt' },
-  { from: 'received', to: 'slaughtered', route: 'slaughterhouse', action: 'Mark slaughtered', stamp: 'slaughteredAt' },
-  { from: 'slaughtered', to: 'ready_for_retrieval', route: 'slaughterhouse', action: 'Ready to retrieve', stamp: 'readyAt' },
+  { from: 'delivered', to: 'retrieved', route: 'slaughterhouse', action: 'Mark retrieved', stamp: 'retrievedAt' },
+  { from: 'received', to: 'retrieved', route: 'slaughterhouse', action: 'Mark retrieved', stamp: 'retrievedAt' },
+  { from: 'slaughtered', to: 'retrieved', route: 'slaughterhouse', action: 'Mark retrieved', stamp: 'retrievedAt' },
   { from: 'ready_for_retrieval', to: 'retrieved', route: 'slaughterhouse', action: 'Mark retrieved', stamp: 'retrievedAt' },
   { from: 'awaiting_delivery', to: 'in_storage', route: 'storage', action: 'Received from customer', stamp: null },
+  { from: 'delivered', to: 'received', route: 'slaughterhouse', action: 'Record tag', stamp: 'receivedAt', old: true },
+  { from: 'received', to: 'slaughtered', route: 'slaughterhouse', action: 'Mark slaughtered', stamp: 'slaughteredAt', old: true },
+  { from: 'slaughtered', to: 'ready_for_retrieval', route: 'slaughterhouse', action: 'Ready to retrieve', stamp: 'readyAt', old: true },
 ];
 
 /** The next step for an animal, or null when it has none here. */
 export const nextStep = (animal) =>
-  slaughterSteps.find((s) => s.from === animal.status && s.route === animal.route) ?? null;
+  slaughterSteps.find((s) => !s.old && s.from === animal.status && s.route === animal.route) ?? null;
 
 /** Statuses while an animal is at the slaughterhouse: it can no longer be removed without closing its tag. */
 export const atSlaughterhouse = ['delivered', 'received', 'slaughtered', 'ready_for_retrieval'];
@@ -80,25 +85,25 @@ export const atSlaughterhouse = ['delivered', 'received', 'slaughtered', 'ready_
 /** Board tabs. */
 export const stages = {
   deliver: { label: 'To deliver', statuses: ['awaiting_delivery'] },
-  at: { label: 'At slaughterhouse', statuses: ['delivered', 'received', 'slaughtered'] },
-  ready: { label: 'Ready to retrieve', statuses: ['ready_for_retrieval'] },
+  at: { label: 'At slaughterhouse', statuses: atSlaughterhouse },
   retrieved: { label: 'Retrieved today', statuses: ['retrieved'] },
 };
 
 /** Ready to be prepared: retrieved from the slaughterhouse, or kept in our storage (such as freezer bellies). */
 export const awaitingPrep = ['retrieved', 'in_storage'];
 
-/** Preparation board tabs. */
+/**
+ * Preparation board tabs. There is no preparing step any more: an animal waits, then is marked prepared.
+ * Animals started before that change (status preparing) wait with the others.
+ */
 export const prepStages = {
-  waiting: { label: 'Waiting', statuses: awaitingPrep },
-  preparing: { label: 'Preparing', statuses: ['preparing'] },
+  waiting: { label: 'Waiting', statuses: [...awaitingPrep, 'preparing'] },
   prepared: { label: 'Prepared', statuses: ['prepared'] },
 };
 
-/** What can be done next on the Preparation board. "Mark prepared" from waiting records start and finish together. */
+/** What can be done next on the Preparation board. */
 export function prepActions(status) {
-  if (awaitingPrep.includes(status)) return [{ to: 'preparing', action: 'Start preparing' }, { to: 'prepared', action: 'Mark prepared' }];
-  if (status === 'preparing') return [{ to: 'prepared', action: 'Finish' }];
+  if (awaitingPrep.includes(status) || status === 'preparing') return [{ to: 'prepared', action: 'Mark prepared' }];
   return [];
 }
 

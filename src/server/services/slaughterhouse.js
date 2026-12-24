@@ -123,18 +123,17 @@ export async function slaughterCounts(db) {
     .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
     .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
     .where(and(live(), ...extra));
-  const [[deliver], [due], [at], [ready], [retrieved]] = await Promise.all([
+  const [[deliver], [due], [at], [retrieved]] = await Promise.all([
     base([inArray(animals.status, stages.deliver.statuses)]),
     // Due: should be at the slaughterhouse by today (deliver-by day is today or earlier)
     base([eq(animals.status, 'awaiting_delivery'), eq(animals.route, 'slaughterhouse'),
       lt(bookings.pickupAt, startOf(addDays(today, slaughterDaysBefore + 1)))]),
     base([inArray(animals.status, stages.at.statuses)]),
-    base([inArray(animals.status, stages.ready.statuses)]),
     db.select({ n: count() }).from(slaughterhouseRecords)
       .innerJoin(animals, eq(animals.id, slaughterhouseRecords.animalId))
       .where(and(isNull(slaughterhouseRecords.voidedAt), eq(animals.status, 'retrieved'), gte(slaughterhouseRecords.retrievedAt, startOf(today)))),
   ]);
-  return { deliver: deliver.n, due: due.n, at: at.n, ready: ready.n, retrieved: retrieved.n };
+  return { deliver: deliver.n, due: due.n, at: at.n, retrieved: retrieved.n };
 }
 
 // ---- Steps ----
@@ -162,7 +161,8 @@ export const normalizeTag = (tag) => (tag ?? '').trim().toUpperCase().replace(/\
 
 /**
  * Move animals one step forward, such as several pigs delivered together.
- * Marking one animal delivered with a tag number also records it as received.
+ * Marking one animal delivered with a tag number also records it as received. Retrieving one animal
+ * with a tag number records the tag when none was typed at delivery.
  */
 export async function advance(db, actor, { animalIds, to, slaughterhouseId, deliveredByName, tagNumber, remarks, at }) {
   const ids = [...new Set(animalIds)];
@@ -222,9 +222,16 @@ export async function advance(db, actor, { animalIds, to, slaughterhouseId, deli
           await checkTag(tx, trip.slaughterhouseId, tag, animal.id);
           Object.assign(change, { tagNumber: tag, receivedBy: actor.id });
         }
-        if (to === 'retrieved') change.tagClosedAt = when; // the slaughterhouse may now reuse the tag
+        if (to === 'retrieved') {
+          change.tagClosedAt = when; // the slaughterhouse may now reuse the tag
+          if (tag && !trip.tagNumber) {
+            await checkTag(tx, trip.slaughterhouseId, tag, animal.id);
+            Object.assign(change, { tagNumber: tag, receivedAt: trip.receivedAt ?? when, receivedBy: actor.id });
+          }
+        }
         await tx.update(slaughterhouseRecords).set(change).where(eq(slaughterhouseRecords.id, trip.id));
-        await setStatus(tx, actor, animal, to, to === 'received' ? [`Tag ${tag}`, remarks].filter(Boolean).join('. ') : remarks);
+        const tagged = tag && (to === 'received' || (to === 'retrieved' && !trip.tagNumber));
+        await setStatus(tx, actor, animal, to, tagged ? [`Tag ${tag}`, remarks].filter(Boolean).join('. ') : remarks);
       }
     }
     await audit(tx, { actor, action: 'step', module: 'slaughterhouse', after: { animalIds: ids, to, slaughterhouseId: house?.id, tag, at: when } });

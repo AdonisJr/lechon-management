@@ -37,12 +37,12 @@ export default async function Slaughterhouse({ searchParams }) {
   })));
   const statusOptions = {
     deliver: [['slaughter', 'To the slaughterhouse'], ['dropoff', 'Customer drop-offs (freezer)']],
-    at: [['delivered', 'Delivered, no tag yet'], ['received', 'Tagged'], ['slaughtered', 'Slaughtered']],
+    at: [['delivered', 'No tag yet'], ['received', 'Tagged']],
   }[tab] ?? [];
   const whenOptions = Object.entries(pickupWindows).filter(([k]) => k !== 'late' || tab === 'deliver');
   // Tabs keep the filters that apply to every tab; status is per tab.
   const keep = new URLSearchParams(Object.entries({ house: values.house, service: values.service, when: values.when === 'late' ? '' : values.when, q: values.q, after: values.after, before: values.before }).filter(([, v]) => v)).toString();
-  const tabCounts = { deliver: counts.deliver, at: counts.at, ready: counts.ready, retrieved: counts.retrieved };
+  const tabCounts = { deliver: counts.deliver, at: counts.at, retrieved: counts.retrieved };
   const open = houses.filter((h) => h.active).map(({ id, name }) => ({ id, name }));
 
   const cards = rows.map((r) => {
@@ -78,7 +78,7 @@ export default async function Slaughterhouse({ searchParams }) {
       <div className="head row">
         <div>
           <h1>Slaughterhouse</h1>
-          <p>{formatDay(today)} · delivery, tags, slaughter and retrieval for every animal</p>
+          <p>{formatDay(today)} · delivery, tags and retrieval for every animal</p>
         </div>
         {counts.due > 0 && <span className="pill hot"><Icon name="clock" size={14} />{counts.due} to deliver by today</span>}
       </div>

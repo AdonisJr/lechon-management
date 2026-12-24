@@ -80,7 +80,7 @@ Rules in `src/server/services/slaughterhouse.js`; the steps are listed in `slaug
 - **slaughterhouse_records**: one trip of an animal: slaughterhouse, the slaughterhouse's own tag number, who delivered (`business` for ORDER, `customer` for LABOR) and their name, and a time for each step: delivered, received (and by whom), slaughtered, ready, retrieved.
   - Undoing "delivered" sets `voided_at` instead of deleting the row.
   - A tag is unique per slaughterhouse while `tag_closed_at` is empty. It closes on retrieval or when the booking is cancelled, and then the number can be reused.
-- Steps go in order, one at a time: awaiting delivery → delivered → received → slaughtered → ready for retrieval → retrieved. Products that skip the slaughterhouse are in storage from the start, or move from awaiting delivery straight to in storage when the customer drops theirs off.
+- Steps: awaiting delivery → delivered → retrieved (since v1.4.2). The tag is typed when delivering (the status is then `received`, "tagged"), or when retrieving if it was not known yet. The old steps received → slaughtered → ready for retrieval are no longer offered; animals already on them can still be retrieved, and their history can be undone. Products that skip the slaughterhouse are in storage from the start, or move from awaiting delivery straight to in storage when the customer drops theirs off.
 
 ## New system: preparation (PostgreSQL)
 
@@ -88,7 +88,7 @@ Rules in `src/server/services/preparation.js`; the tabs and actions are `prepSta
 
 - **preparation_records**: one per animal while `voided_at` is empty: who prepares it (`staff_id`), when it started and who recorded that, when it finished and who recorded that, and notes.
   - Undoing a start (or a "mark prepared") sets `voided_at`; undoing a finish clears `finished_at`.
-- Statuses: retrieved or in storage → preparing → prepared. Only prepared animals will be offered for cooking slots (LCH-22).
+- Statuses: retrieved or in storage → prepared (since v1.4.2), with the start and finish saved at the same time. `preparing` is no longer offered; an animal started before that waits with the others and is finished by Mark prepared. Only prepared animals are offered for cooking slots.
 - Cook-by time is pickup minus the product's cooking minutes. An animal not yet prepared by then is late.
 
 ## New system: cooking (PostgreSQL)

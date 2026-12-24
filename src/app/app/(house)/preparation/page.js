@@ -67,7 +67,7 @@ export default async function Preparation({ searchParams }) {
       since: since ? at(since) : null,
       staffName: r.staffName,
       notes: r.record?.notes ?? null,
-      canUndo: tab !== 'waiting',
+      canUndo: r.animal.status === 'prepared' || r.animal.status === 'preparing',
     };
   });
 
@@ -83,7 +83,7 @@ export default async function Preparation({ searchParams }) {
         )}
       </div>
       <div className="body">
-        <nav className="tabs three" aria-label="Stages">
+        <nav className="tabs" aria-label="Stages">
           {Object.entries(prepStages).map(([key, s]) => (
             <Link key={key} href={`/app/preparation?stage=${key}${keep ? `&${keep}` : ''}`} aria-current={tab === key ? 'page' : undefined}>
               {s.label}<span className="count">{counts[key]}</span>
