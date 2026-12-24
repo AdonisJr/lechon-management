@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eq } from 'drizzle-orm';
+import { nextStep } from '../src/lib/animals.js';
 import { manilaDay } from '../src/lib/manila.js';
 import { slaughterhouseRecords } from '../src/server/db/schema.js';
 import { seed } from '../src/server/db/seed.js';
@@ -33,29 +34,34 @@ test('without a slaughterhouse, delivery asks for one to be added', async () => 
   await saveSlaughterhouse(db, admin, { name: 'Bunawan Slaughterhouse', address: 'Bunawan, Davao City' });
 });
 
-test('a pig goes through every step in order, with who and when', async () => {
+test('a pig is delivered, then retrieved, with who and when', async () => {
   const b = await book(juan, [line(pig)]);
   const [a] = b.animals;
-  await assert.rejects(step([a], 'slaughtered'), /cannot be marked slaughtered/); // no skipping
+  await assert.rejects(step([a], 'retrieved'), /cannot be marked retrieved/); // not delivered yet
   await step([a], 'delivered'); // only one active slaughterhouse: picked automatically
-  let trip = (await getBooking(db, b.id)).animals[0].trip;
+  const trip = (await getBooking(db, b.id)).animals[0].trip;
   assert.equal(trip.slaughterhouse, 'Bunawan Slaughterhouse');
   assert.equal(trip.deliveredByType, 'business'); // ORDER: we deliver
   assert.equal(trip.deliveredByName, admin.name);
 
-  await assert.rejects(step([a], 'received'), /Type the tag number/);
-  await step([a], 'received', { tagNumber: ' t-1001 ' });
-  await step([a], 'slaughtered');
-  await step([a], 'ready_for_retrieval');
-  await step([a], 'retrieved', { remarks: 'Picked up by Kuya Jun' });
+  // the old in-between steps are no longer offered
+  await assert.rejects(step([a], 'received', { tagNumber: 'T-0' }), /cannot be marked/);
+  await assert.rejects(step([a], 'slaughtered'), /cannot be marked slaughtered/);
+  // no tag at delivery: it can be typed when retrieving
+  await step([a], 'retrieved', { tagNumber: ' t-1001 ', remarks: 'Picked up by Kuya Jun' });
   const done = (await getBooking(db, b.id)).animals[0];
   assert.equal(done.status, 'retrieved');
   assert.equal(done.trip.tagNumber, 'T-1001');
-  assert.ok(done.trip.receivedAt && done.trip.slaughteredAt && done.trip.readyAt && done.trip.retrievedAt && done.trip.tagClosedAt);
-  assert.deepEqual(done.history.map((h) => h.toStatus),
-    ['awaiting_delivery', 'delivered', 'received', 'slaughtered', 'ready_for_retrieval', 'retrieved']);
-  assert.equal(done.history.at(-1).remarks, 'Picked up by Kuya Jun');
+  assert.ok(done.trip.receivedAt && done.trip.retrievedAt && done.trip.tagClosedAt);
+  assert.deepEqual(done.history.map((h) => h.toStatus), ['awaiting_delivery', 'delivered', 'retrieved']);
+  assert.equal(done.history.at(-1).remarks, 'Tag T-1001. Picked up by Kuya Jun');
   assert.equal(done.history.at(-1).by, admin.name);
+});
+
+test('animals left on the old steps go straight to retrieved', () => {
+  for (const status of ['delivered', 'received', 'slaughtered', 'ready_for_retrieval']) {
+    assert.deepEqual([nextStep({ status, route: 'slaughterhouse' })?.to, nextStep({ status, route: 'slaughterhouse' })?.action], ['retrieved', 'Mark retrieved']);
+  }
 });
 
 test('LABOR: the customer delivers, and a tag at delivery records it as received too', async () => {
@@ -68,22 +74,27 @@ test('LABOR: the customer delivers, and a tag at delivery records it as received
 });
 
 test('an open tag is refused and names whose it is; a closed tag can be reused', async () => {
+  const [bunawan] = (await listSlaughterhouses(db)).filter((h) => h.active);
   const first = await book(juan, [line(pig)]);
   await step(first.animals, 'delivered', { tagNumber: '555' });
   const second = await book(maria, [line(pig)]);
   await step(second.animals, 'delivered');
-  await assert.rejects(step(second.animals, 'received', { tagNumber: '555' }),
+  await assert.rejects(step(second.animals, 'retrieved', { tagNumber: '555' }),
     new RegExp(`Tag 555 is already on ${first.animals[0].code}, Juan Dela Cruz, ${first.number}`));
   // another slaughterhouse may use the same number
   const toril = await saveSlaughterhouse(db, admin, { name: 'Toril Slaughterhouse' });
   const third = await book(maria, [line(pig)]);
   await step(third.animals, 'delivered', { slaughterhouseId: toril.id, tagNumber: '555' });
   // once the first is retrieved, Bunawan may reuse 555
-  for (const to of ['slaughtered', 'ready_for_retrieval', 'retrieved']) await step(first.animals, to);
-  await step(second.animals, 'received', { tagNumber: '555' });
-  assert.equal((await getBooking(db, second.id)).animals[0].trip.tagNumber, '555');
+  await step(first.animals, 'retrieved');
+  const fourth = await book(maria, [line(pig)]);
+  await step(fourth.animals, 'delivered', { slaughterhouseId: bunawan.id, tagNumber: '555' });
+  assert.equal((await getBooking(db, fourth.id)).animals[0].trip.tagNumber, '555');
   // undoing the first's retrieval would reopen 555 twice
   await assert.rejects(undoStep(db, admin, first.animals[0].id), /Tag 555 is already on/);
+  // a tag typed at delivery is kept when retrieving
+  await step(second.animals, 'retrieved', { tagNumber: 'S-2' });
+  assert.equal((await getBooking(db, second.id)).animals[0].trip.tagNumber, 'S-2');
   await setSlaughterhouseActive(db, admin, toril.id, false);
 });
 
@@ -91,18 +102,25 @@ test('several animals can be moved together, but only if all are at the same ste
   const b = await book(juan, [line(pig, { quantity: 3 })]);
   await step(b.animals, 'delivered');
   assert.deepEqual(await status(b.id), ['delivered', 'delivered', 'delivered']);
-  await step([b.animals[0]], 'received', { tagNumber: 'B1' });
-  await assert.rejects(step(b.animals, 'received', { tagNumber: 'X' }), /Record tags one at a time/);
-  await assert.rejects(step(b.animals, 'slaughtered'), /cannot be marked slaughtered/);
-  assert.deepEqual(await status(b.id), ['received', 'delivered', 'delivered']); // nothing changed
+  await assert.rejects(step(b.animals, 'retrieved', { tagNumber: 'X' }), /Record tags one at a time/);
+  await step([b.animals[0]], 'retrieved', { tagNumber: 'B1' });
+  await assert.rejects(step(b.animals, 'retrieved'), /is retrieved, so it cannot be marked retrieved/);
+  assert.deepEqual(await status(b.id), ['retrieved', 'delivered', 'delivered']); // nothing changed
+  await step(b.animals.slice(1), 'retrieved');
+  assert.deepEqual(await status(b.id), ['retrieved', 'retrieved', 'retrieved']);
 });
 
 test('undo takes back one step at a time and is recorded', async () => {
   const b = await book(juan, [line(pig)]);
   const [a] = b.animals;
   await step([a], 'delivered', { tagNumber: 'U-1' });
-  await undoStep(db, admin, a.id); // undoes "received": tag cleared
+  await step([a], 'retrieved');
+  await undoStep(db, admin, a.id); // undoes "retrieved": tagged again, the tag reopened
   let now = (await getBooking(db, b.id)).animals[0];
+  assert.equal(now.status, 'received');
+  assert.equal(now.trip.tagClosedAt, null);
+  await undoStep(db, admin, a.id); // undoes "received": tag cleared
+  now = (await getBooking(db, b.id)).animals[0];
   assert.equal(now.status, 'delivered');
   assert.equal(now.trip.tagNumber, null);
   await undoStep(db, admin, a.id); // undoes "delivered": trip voided, not deleted
