@@ -5,6 +5,14 @@
 
 export const changelog = [
   {
+    version: '1.4.1',
+    date: '2026-12-24',
+    title: 'Simpler customer box on New booking',
+    changes: [
+      'New booking shows the customer name and phone straight away. Typing 3 or more letters of a name or phone opens a dropdown of customers already on file: tap one to use them, or keep typing to add a new customer with the booking.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-23',
     title: 'LABOR price by weight, discounts and extra charges',
