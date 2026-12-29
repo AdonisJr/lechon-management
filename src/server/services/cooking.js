@@ -186,12 +186,13 @@ export async function undoStart(db, actor, slotId) {
   });
 }
 
-/** Mark animals cooked and out of their slot. Runs inside the caller's transaction. */
+/** Mark animals cooked and out of their slot, and so ready for pickup. Runs inside the caller's transaction. */
 async function markDone(tx, actor, slot, rows, when, notes) {
   for (const { item, animal } of rows) {
     await tx.update(cookingRunItems).set({ finishedAt: when, finishedBy: actor.id }).where(eq(cookingRunItems.id, item.id));
     const took = formatDuration(when - item.startedAt);
     await setStatus(tx, actor, animal, 'cooked', [`${slot.name}, cooked in ${took}`, notes?.trim()].filter(Boolean).join('. '));
+    await setStatus(tx, actor, { ...animal, status: 'cooked' }, 'ready_for_pickup', 'Ready for pickup');
   }
 }
 
@@ -461,19 +462,21 @@ export async function runsFor(db, animalIds) {
 
 /**
  * Animals out of the slots cooked: being packed for pickup ("cooked") or ready for the customer, soonest pickup first.
- * Each has its cooking: the slots it was cooked in, the last finish and the total time over every round.
+ * Optionally only one product (productId). Each has its cooking: the slots it was cooked in, the last finish and the total time over every round.
  */
-export async function pickupBoard(db) {
+export async function pickupBoard(db, { productId } = {}) {
   const rows = await db.select({
     animalId: animals.id, code: animals.code, status: animals.status, route: animals.route, unitNumber: animals.unitNumber,
-    productName: products.name, kilos: bookingItems.kilos, quantity: bookingItems.quantity, service: bookingItems.service,
+    productId: bookingItems.productId, productName: products.name, kilos: bookingItems.kilos, quantity: bookingItems.quantity, service: bookingItems.service,
     bookingId: bookings.id, number: bookings.number, pickupAt: bookings.pickupAt, customerName: customers.name,
+    tag: slaughterhouseRecords.tagNumber,
   }).from(animals)
     .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
     .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
     .innerJoin(customers, eq(customers.id, bookings.customerId))
     .innerJoin(products, eq(products.id, bookingItems.productId))
-    .where(and(inArray(animals.status, outCooked), ne(bookings.status, 'cancelled')))
+    .leftJoin(slaughterhouseRecords, and(eq(slaughterhouseRecords.animalId, animals.id), isNull(slaughterhouseRecords.voidedAt)))
+    .where(and(inArray(animals.status, outCooked), ne(bookings.status, 'cancelled'), productId ? eq(bookingItems.productId, productId) : undefined))
     .orderBy(asc(bookings.pickupAt), asc(animals.id));
   const stints = await runsFor(db, rows.map((r) => r.animalId));
   return rows.map((r) => {

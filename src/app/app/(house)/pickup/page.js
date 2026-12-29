@@ -6,11 +6,13 @@ import { can } from '@/lib/permissions';
 import { byBooking, extrasText } from '@/lib/print';
 import { readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
+import { listProducts } from '@/server/services/catalog';
 import { pickupQueue } from '@/server/services/pickup';
 import { getSettings, listPaymentMethods } from '@/server/services/settings';
 import { requirePage } from '@/server/session';
 import { addPhotoAction, undoReleaseAction } from '../../actions';
 import Form from '../../Form';
+import LiveSearch from '../../LiveSearch';
 import PhotoField from '../../PhotoField';
 import PrintButton from '../../PrintButton';
 import PrintSheet from '../../PrintSheet';
@@ -27,13 +29,16 @@ export default async function Pickup({ searchParams }) {
   const pick = (k) => (typeof sp[k] === 'string' ? sp[k] : '');
   const q = pick('q').trim();
   const range = readTimeRange(pick);
+  const product = pick('product');
+  const productId = Number(product) || undefined;
   const db = getDb();
-  const [{ today, day, books, ready, waiting, collected }, allMethods, settings] = await Promise.all([
-    pickupQueue(db, { day: isDay(pick('day')) ? pick('day') : undefined, q, ...range }), listPaymentMethods(db), getSettings(db),
+  const [{ today, day, books, ready, waiting, collected }, allMethods, products, settings] = await Promise.all([
+    pickupQueue(db, { day: isDay(pick('day')) ? pick('day') : undefined, q, ...range, productId }), listPaymentMethods(db), listProducts(db), getSettings(db),
   ]);
+  const productName = products.find((p) => p.id === productId)?.name;
   const isToday = day === today;
   const dayName = isToday ? 'today' : day === addDays(today, -1) ? 'yesterday' : day === addDays(today, 1) ? 'tomorrow' : `on ${shortDay(day)}`;
-  const link = (patch) => `/app/pickup?${new URLSearchParams(Object.entries({ day: isToday ? '' : day, q, ...range, ...patch }).filter(([, v]) => v))}`;
+  const link = (patch) => `/app/pickup?${new URLSearchParams(Object.entries({ day: isToday ? '' : day, q, product: productName ? product : '', ...range, ...patch }).filter(([, v]) => v))}`;
   const days = [['Yesterday', addDays(today, -1)], ['Today', today], ['Tomorrow', addDays(today, 1)]];
   const canPay = can(user, 'payments.record');
   const methods = allMethods.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name }));
@@ -72,15 +77,20 @@ export default async function Pickup({ searchParams }) {
           </div>
           <form className="payfilter" action="/app/pickup">
             <label>Day<input type="date" name="day" defaultValue={day} /></label>
+            <label>Product
+              <select name="product" defaultValue={productName ? product : ''}>
+                <option value="">All</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
             <TimeRangeFields after={range.after} before={range.before} idPrefix="pk" />
-            <label className="grow">Search<input type="search" name="q" defaultValue={q} placeholder="Customer, phone, booking number, animal code or tag" /></label>
+            <LiveSearch value={q} placeholder="Customer, phone, tag, code, booking, product, kilos…" />
             <button className="btn">Show</button>
             <PrintButton label="Print list" className="btn ghost" />
           </form>
-          {(q || range.after || range.before) && (
+          {(q || productName || range.after || range.before) && (
             <p className="muted small fnote">
-              Showing{range.after || range.before ? <> pickups <b className="ink">{timeRangeLabel(range)}</b></> : null}{q ? <> matching <b className="ink">{q}</b></> : null}
-              {' · '}<Link className="more-link" href={link({ q: '', after: '', before: '' })}>Clear</Link>
+              Showing{productName ? <> <b className="ink">{productName}</b></> : null}{range.after || range.before ? <> pickups <b className="ink">{timeRangeLabel(range)}</b></> : null}{q ? <> matching <b className="ink">{q}</b></> : null}
+              {' · '}<Link className="more-link" href={link({ q: '', product: '', after: '', before: '' })}>Clear</Link>
             </p>
           )}
         </section>
@@ -131,7 +141,7 @@ export default async function Pickup({ searchParams }) {
             </ul>
           ) : <p className="muted">{q ? `Nothing collected ${dayName} matches this search.` : isToday ? 'Nothing collected yet today.' : `Nothing collected ${dayName}.`}</p>}
         </section>
-        <PrintSheet business={settings.businessName} title="Pickup" day={formatDay(day)} range={[timeRangeLabel(range), q ? `matching "${q}"` : ''].filter(Boolean).join(' · ')}
+        <PrintSheet business={settings.businessName} title="Pickup" day={formatDay(day)} range={[productName, timeRangeLabel(range), q ? `matching "${q}"` : ''].filter(Boolean).join(' · ')}
           groups={byBooking(books.flatMap((b) => b.animals.map((a) => ({
             bookingId: b.id, number: b.number, customer: b.customerName, phone: b.customerPhone, pickupAt: b.pickupAt, balance: b.summary.balance,
             extras: extrasText(b.charges, b.discountCentavos),

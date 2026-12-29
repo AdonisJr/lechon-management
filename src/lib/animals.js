@@ -12,7 +12,7 @@ export const statusLabels = {
   prepared: 'Prepared',
   scheduled: 'In a slot',
   cooking: 'Cooking',
-  cooked: 'Preparing for pickup', // out of the slot cooked, being chopped and packed
+  cooked: 'Not ready yet', // cooked, but put back as not ready (finishing cooking makes an animal ready for pickup)
   ready_for_pickup: 'Ready for pickup',
   collected: 'Collected',
   cancelled: 'Cancelled',
@@ -100,6 +100,25 @@ export const prepStages = {
   waiting: { label: 'Waiting', statuses: [...awaitingPrep, 'preparing'] },
   prepared: { label: 'Prepared', statuses: ['prepared'] },
 };
+
+/**
+ * Where an animal can be moved ahead to by hand from its booking, skipping the steps between (each skipped step
+ * is still recorded): waiting for preparation, prepared (ready to cook), or ready for pickup. [{ to, label }].
+ */
+export function jumpTargets(animal) {
+  const s = animal.status;
+  let at = null;
+  if (s === 'awaiting_delivery' || atSlaughterhouse.includes(s)) at = 0;
+  else if (awaitingPrep.includes(s) || s === 'preparing') at = 1;
+  else if (s === 'prepared') at = 2;
+  else if (s === 'cooked') at = 2.5;
+  if (at === null) return [];
+  return [
+    [1, animal.route === 'slaughterhouse' ? 'retrieved' : 'in_storage', animal.route === 'slaughterhouse' ? 'Retrieved, waiting for preparation' : 'Received, waiting for preparation'],
+    [2, 'prepared', 'Prepared, ready to cook'],
+    [3, 'ready_for_pickup', s === 'cooked' ? 'Ready for pickup' : 'Ready for pickup (no cooking recorded)'],
+  ].filter(([n]) => n > at).map(([, to, label]) => ({ to, label }));
+}
 
 /** What can be done next on the Preparation board. */
 export function prepActions(status) {

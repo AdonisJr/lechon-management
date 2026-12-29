@@ -3,6 +3,7 @@ import { responsibility, stages, statusLabels } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
 import { inTimeRange, readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
+import { listProducts } from '@/server/services/catalog';
 import { printGroups } from '@/server/services/print';
 import { getSettings } from '@/server/services/settings';
 import { board, listSlaughterhouses, pickupWindows, slaughterCounts } from '@/server/services/slaughterhouse';
@@ -22,12 +23,13 @@ export default async function Slaughterhouse({ searchParams }) {
   await requirePage('slaughterhouse.manage');
   const sp = await searchParams;
   const pick = (k) => (typeof sp[k] === 'string' ? sp[k] : '');
-  const values = { house: pick('house'), status: pick('status'), service: pick('service'), when: pick('when'), q: pick('q'), ...readTimeRange(pick) };
+  const values = { house: pick('house'), product: pick('product'), status: pick('status'), service: pick('service'), when: pick('when'), q: pick('q'), ...readTimeRange(pick) };
   const db = getDb();
-  const [{ tab, today, rows: all }, counts, houses, settings] = await Promise.all([
-    board(db, { stage: pick('stage'), slaughterhouseId: Number(values.house) || undefined, status: values.status, service: values.service, when: values.when, q: values.q }),
+  const [{ tab, today, rows: all }, counts, houses, products, settings] = await Promise.all([
+    board(db, { stage: pick('stage'), slaughterhouseId: Number(values.house) || undefined, productId: Number(values.product) || undefined, status: values.status, service: values.service, when: values.when, q: values.q }),
     slaughterCounts(db),
     listSlaughterhouses(db),
+    listProducts(db),
     getSettings(db),
   ]);
   const rows = all.filter((r) => inTimeRange(r.pickupAt, values));
@@ -41,7 +43,7 @@ export default async function Slaughterhouse({ searchParams }) {
   }[tab] ?? [];
   const whenOptions = Object.entries(pickupWindows).filter(([k]) => k !== 'late' || tab === 'deliver');
   // Tabs keep the filters that apply to every tab; status is per tab.
-  const keep = new URLSearchParams(Object.entries({ house: values.house, service: values.service, when: values.when === 'late' ? '' : values.when, q: values.q, after: values.after, before: values.before }).filter(([, v]) => v)).toString();
+  const keep = new URLSearchParams(Object.entries({ house: values.house, product: values.product, service: values.service, when: values.when === 'late' ? '' : values.when, q: values.q, after: values.after, before: values.before }).filter(([, v]) => v)).toString();
   const tabCounts = { deliver: counts.deliver, at: counts.at, retrieved: counts.retrieved };
   const open = houses.filter((h) => h.active).map(({ id, name }) => ({ id, name }));
 
@@ -99,6 +101,7 @@ export default async function Slaughterhouse({ searchParams }) {
             : null}
           selects={[
             ...(statusOptions.length ? [{ key: 'status', label: 'Status', all: 'Status: all', options: statusOptions }] : []),
+            { key: 'product', label: 'Product', all: 'Product: all', options: products.map((p) => [String(p.id), p.name]) },
             { key: 'service', label: 'Service', all: 'Type: all', options: serviceOptions },
             { key: 'when', label: 'Pickup date', all: 'Pickup: any day', options: whenOptions },
           ]}

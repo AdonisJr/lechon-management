@@ -50,10 +50,10 @@ export const pickupWindows = { today: 'Pickup today', tomorrow: 'Pickup tomorrow
 
 /**
  * Animals in one tab of the board, soonest pickup first, with flags for what is late or urgent.
- * Filters: slaughterhouseId, status (one of the tab's statuses, or 'dropoff' for freezer drop-offs),
+ * Filters: slaughterhouseId, productId, status (one of the tab's statuses, or 'dropoff' for freezer drop-offs),
  * service (ORDER or LABOR), when (a key of pickupWindows) and q (animal code, customer, phone, tag or booking number).
  */
-export async function board(db, { stage = 'deliver', slaughterhouseId, status, service, when, q } = {}) {
+export async function board(db, { stage = 'deliver', slaughterhouseId, productId, status, service, when, q } = {}) {
   const tab = stages[stage] ? stage : 'deliver';
   const today = manilaDay();
   const { slaughterDaysBefore } = await getSettings(db);
@@ -64,6 +64,7 @@ export async function board(db, { stage = 'deliver', slaughterhouseId, status, s
   else if (status === 'slaughter') where.push(eq(animals.route, 'slaughterhouse'));
   else if (stages[tab].statuses.includes(status)) where.push(eq(animals.status, status));
   if (service === 'ORDER' || service === 'LABOR') where.push(eq(bookingItems.service, service));
+  if (productId) where.push(eq(bookingItems.productId, productId));
   if (when === 'today') where.push(gte(bookings.pickupAt, startOf(today)), lt(bookings.pickupAt, startOf(addDays(today, 1))));
   if (when === 'tomorrow') where.push(gte(bookings.pickupAt, startOf(addDays(today, 1))), lt(bookings.pickupAt, startOf(addDays(today, 2))));
   if (when === 'week') where.push(gte(bookings.pickupAt, startOf(today)), lt(bookings.pickupAt, startOf(addDays(today, 7))));

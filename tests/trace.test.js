@@ -6,7 +6,7 @@ import { bookingTimeline, cookingSteps } from '../src/lib/trace.js';
 import { createBooking, getBooking } from '../src/server/services/bookings.js';
 import { listProducts } from '../src/server/services/catalog.js';
 import {
-  cookAgain, cookingHistory, finishCooking, loadSlot, markReady, moveAnimal, saveSlot, startCooking,
+  cookAgain, cookingHistory, finishCooking, loadSlot, moveAnimal, saveSlot, startCooking,
 } from '../src/server/services/cooking.js';
 import { saveCustomer } from '../src/server/services/customers.js';
 import { listPayments, recordPayment } from '../src/server/services/payments.js';
@@ -45,8 +45,7 @@ await startCooking(db, admin, { slotId: pitA.id });
 await moveAnimal(db, admin, { animalId, toSlotId: pitB.id });
 await finishCooking(db, admin, { slotId: pitB.id });
 await cookAgain(db, admin, { animalId, toSlotId: pitC.id });
-await finishCooking(db, admin, { slotId: pitC.id });
-await markReady(db, admin, [animalId]);
+await finishCooking(db, admin, { slotId: pitC.id }); // ready for pickup from here
 const { photoId } = await release(db, admin, { bookingId: id, animalIds: [animalId], collectedBy: 'Nena', photo });
 
 test('cooking steps follow the animal through a move and a second round', async () => {
