@@ -3,6 +3,7 @@ import { sizeOf } from '@/lib/animals';
 import { formatDay, formatTime, manilaDay } from '@/lib/manila';
 import { inTimeRange, readTimeRange, timeRangeLabel } from '@/lib/timeRange';
 import { getDb } from '@/server/db/client';
+import { listProducts } from '@/server/services/catalog';
 import { printGroups } from '@/server/services/print';
 import { getSettings } from '@/server/services/settings';
 import { cookingHistory, pickupBoard, slotBoard } from '@/server/services/cooking';
@@ -24,13 +25,15 @@ export default async function Cooking({ searchParams }) {
   await requirePage('cooking.manage');
   const sp = await searchParams;
   const range = readTimeRange((k) => (typeof sp[k] === 'string' ? sp[k] : ''));
+  const productId = Number(sp.product) || undefined;
   const timed = (r) => inTimeRange(r.pickupAt, range);
   const db = getDb();
   const today = manilaDay();
-  const [slots, prepared, recent, allOut, settings] = await Promise.all([
-    slotBoard(db), prepBoard(db, { stage: 'prepared' }), cookingHistory(db, { limit: 10 }), pickupBoard(db), getSettings(db),
+  const [slots, prepared, recent, allOut, products, settings] = await Promise.all([
+    slotBoard(db), prepBoard(db, { stage: 'prepared', productId }), cookingHistory(db, { limit: 10 }), pickupBoard(db, { productId }), listProducts(db), getSettings(db),
   ]);
-  // The pickup time window narrows the lists of animals; slots always show everything in them.
+  const productName = products.find((p) => p.id === productId)?.name;
+  // The product and pickup time window narrow the lists of animals; slots always show everything in them.
   const out = allOut.filter(timed);
   const packing = out.filter((r) => r.status === 'cooked');
   const ready = out.filter((r) => r.status === 'ready_for_pickup');
@@ -66,7 +69,7 @@ export default async function Cooking({ searchParams }) {
       <div className="head row">
         <div>
           <h1>Cooking</h1>
-          <p>{formatDay(today)} · put prepared animals in a slot, cook, check, and make them ready for pickup</p>
+          <p>{formatDay(today)} · put prepared animals in a slot and cook; finished animals are ready for pickup</p>
         </div>
         {slots.length > 0 && (
           <p className="cookstats">
@@ -79,12 +82,17 @@ export default async function Cooking({ searchParams }) {
       <div className="body">
         <section className="filterbar" aria-label="Filters">
           <form className="payfilter" action="/app/cooking">
+            <label>Product
+              <select name="product" defaultValue={productId ?? ''}>
+                <option value="">All</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
             <TimeRangeFields after={range.after} before={range.before} idPrefix="ck" />
             <button className="btn">Show</button>
             <PrintButton label="Print list" className="btn ghost" />
           </form>
-          {(range.after || range.before) && (
-            <p className="muted small fnote">Animals with pickup <b className="ink">{timeRangeLabel(range)}</b>; slots show everything in them · <Link className="more-link" href="/app/cooking">Clear</Link></p>
+          {(productName || range.after || range.before) && (
+            <p className="muted small fnote">{productName ? <><b className="ink">{productName}</b> only</> : 'Animals'}{range.after || range.before ? <> with pickup <b className="ink">{timeRangeLabel(range)}</b></> : null}; slots show everything in them · <Link className="more-link" href="/app/cooking">Clear</Link></p>
           )}
         </section>
         {!slots.length && <p className="say">No cooking slots yet. An admin can add them in <Link href="/app/settings#slots">Settings</Link>.</p>}
@@ -98,16 +106,18 @@ export default async function Cooking({ searchParams }) {
           <section aria-labelledby="slots-h">
             <h2 id="slots-h">Slots</h2>
             <div className="slotgrid">
-              {slots.map((s) => <SlotCard key={s.id} slot={s} targets={targets} />)}
+              {slots.map((s) => <SlotCard key={s.id} slot={s} targets={targets} cards={cards} />)}
             </div>
           </section>
         )}
 
-        <section className="panel" aria-labelledby="packing">
-          <h2 id="packing">Preparing for pickup <span className="count">{packing.length}</span></h2>
-          <p className="muted small" style={{ marginTop: 0 }}>Cooked and out of the slot. Check it: mark it ready, or cook it again if it needs more time.</p>
-          <PickupList rows={packing} targets={targets} status="cooked" />
-        </section>
+        {packing.length > 0 && (
+          <section className="panel" aria-labelledby="packing">
+            <h2 id="packing">Not ready yet <span className="count">{packing.length}</span></h2>
+            <p className="muted small" style={{ marginTop: 0 }}>Cooked, but put back as not ready. Mark it ready, or cook it again if it needs more time.</p>
+            <PickupList rows={packing} targets={targets} status="cooked" />
+          </section>
+        )}
 
         <section className="panel" aria-labelledby="readyup">
           <h2 id="readyup">Ready for pickup <span className="count">{ready.length}</span></h2>
@@ -118,7 +128,7 @@ export default async function Cooking({ searchParams }) {
           <h2 id="recent">Recently cooked</h2>
           <RunList runs={recent} />
         </section>
-        <PrintSheet business={settings.businessName} title="Cooking" day={formatDay(today)} range={timeRangeLabel(range)} groups={printed} />
+        <PrintSheet business={settings.businessName} title="Cooking" day={formatDay(today)} range={[productName, timeRangeLabel(range)].filter(Boolean).join(' · ')} groups={printed} />
       </div>
     </>
   );

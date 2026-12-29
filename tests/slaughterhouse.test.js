@@ -221,3 +221,57 @@ test('the bookings list shows each animal with its code, status and tag, and fin
   ]);
   assert.equal((await listBookings(db, { q: b.animals[1].code })).rows[0].id, b.id);
 });
+
+test('the board can show one product only', async () => {
+  await book(maria, [line(pig), line(belly)]);
+  const names = async (productId) => (await board(db, { stage: 'deliver', productId })).rows.map((r) => r.productName);
+  const all = await names();
+  const pigs = await names(pig.id);
+  assert.ok(pigs.length > 0 && pigs.every((n) => n === 'Whole pig'));
+  assert.equal(pigs.length, all.filter((n) => n === 'Whole pig').length);
+  assert.ok((await names(belly.id)).every((n) => n === 'Pork belly'));
+});
+
+test('a walk-in that came already slaughtered starts further along, with its tag', async () => {
+  const house = (await listSlaughterhouses(db)).find((h) => h.active);
+  const b = await book(juan, [
+    line(pig, { service: 'LABOR', start: 'slaughtered', tag: 'W-77', slaughterhouseId: house.id }),
+    line(pig, { start: 'ready', slaughterhouseId: house.id }),
+    line(belly, { service: 'LABOR', start: 'ready' }),
+    line(belly, { start: 'normal' }),
+  ]);
+  assert.deepEqual(b.animals.map((a) => a.status), ['retrieved', 'prepared', 'prepared', 'in_storage']);
+  assert.equal(b.animals[0].trip.tagNumber, 'W-77');
+  assert.equal(b.animals[0].trip.slaughterhouse, house.name);
+  assert.ok(b.animals[0].history.at(-1).remarks.includes('Walk-in'));
+  // nothing waits on the slaughterhouse board
+  const waiting = (await board(db, { stage: 'deliver' })).rows.map((r) => r.bookingId);
+  assert.ok(!waiting.includes(b.id));
+});
+
+test('a pig booked with its tag is already at the slaughterhouse', async () => {
+  const house = (await listSlaughterhouses(db)).find((h) => h.active);
+  const b = await book(maria, [line(pig, { service: 'LABOR', tag: 'M-5', slaughterhouseId: house.id })]);
+  assert.equal(b.animals[0].status, 'received');
+  assert.equal(b.animals[0].trip.tagNumber, 'M-5');
+  assert.equal(b.animals[0].trip.deliveredByType, 'customer');
+});
+
+test('from the booking, an animal can be moved ahead to any later step', async () => {
+  const { moveAhead } = await import('../src/server/services/jump.js');
+  const house = (await listSlaughterhouses(db)).find((h) => h.active);
+  const b = await book(juan, [line(pig), line(pig), line(belly, { service: 'LABOR' })]);
+  const [p1, p2, bl] = b.animals;
+  await moveAhead(db, admin, { animalId: p1.id, to: 'retrieved', tagNumber: 'J-1', slaughterhouseId: house.id });
+  await moveAhead(db, admin, { animalId: p2.id, to: 'ready_for_pickup', slaughterhouseId: house.id, notes: 'Cooked at home' });
+  await moveAhead(db, admin, { animalId: bl.id, to: 'prepared' });
+  const after = await getBooking(db, b.id);
+  assert.deepEqual(after.animals.map((a) => a.status), ['retrieved', 'ready_for_pickup', 'prepared']);
+  assert.equal(after.animals[0].trip.tagNumber, 'J-1');
+  assert.ok(after.animals[1].history.some((h) => h.toStatus === 'cooked' && h.remarks.startsWith('No cooking recorded')));
+  assert.ok(after.animals[1].history.at(-1).remarks.includes('Cooked at home'));
+  // only ahead, never back
+  await assert.rejects(moveAhead(db, admin, { animalId: p2.id, to: 'prepared' }), /cannot be moved/);
+  await moveAhead(db, admin, { animalId: p1.id, to: 'prepared' });
+  assert.equal((await getBooking(db, b.id)).animals[0].status, 'prepared');
+});

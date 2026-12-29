@@ -8,8 +8,15 @@ import { formatPesos, pesosInput } from '@/lib/money';
  * One booking line: one animal or item, with its product, ORDER or LABOR, package, kilos and price.
  * Controlled by its parent. Copy adds another line just like it, for several of the same.
  * LABOR on a product priced by weight (the whole pig) fills the price from the kilos with `rates` from Settings.
+ * With `houses` (New booking only), a walk-in that came already slaughtered can start further along, with its tag.
  */
-export default function ItemFields({ item, index, products, rates, onChange, onRemove, onCopy }) {
+const starts = [
+  ['normal', 'Normal', null],
+  ['slaughtered', 'Already slaughtered', 'Skips delivery and retrieval: it waits on Preparation.'],
+  ['ready', 'Ready to cook', 'Skips delivery, retrieval and preparation: it goes straight to Cooking.'],
+];
+
+export default function ItemFields({ item, index, products, rates, houses, onChange, onRemove, onCopy }) {
   const product = products.find((p) => p.id === Number(item.productId));
   const offers = choosePackages(product, item.service);
   const key = `i${item.key}`;
@@ -86,6 +93,42 @@ export default function ItemFields({ item, index, products, rates, onChange, onR
         <p className="muted small" style={{ margin: '6px 0 0' }}>
           LABOR by weight: {laborRule(rates, formatPesos)}. The price fills in from the kilos; you can still change it.
         </p>
+      )}
+      {houses && (
+        <>
+          <span className="label" style={{ fontWeight: 600, marginTop: 14 }}>Starts at</span>
+          <div className="seg wrap" role="radiogroup" aria-label="Starts at">
+            {starts.map(([value, text]) => (
+              <label key={value}>
+                <input type="radio" name={`${key}-start`} value={value} checked={(item.start || 'normal') === value} onChange={() => onChange({ ...item, start: value })} />
+                <span>{text}</span>
+              </label>
+            ))}
+          </div>
+          {item.start && item.start !== 'normal' && <p className="muted small" style={{ margin: '6px 0 0' }}>{starts.find(([v]) => v === item.start)[2]}</p>}
+          {product?.needsSlaughterhouse && (
+            <>
+                <div className="grid2">
+                  <div>
+                    <label htmlFor={`${key}-tag`}>Tag number</label>
+                    <input id={`${key}-tag`} value={item.tag ?? ''} maxLength={40} placeholder="Optional, the mark on it" onChange={(e) => onChange({ ...item, tag: e.target.value })} />
+                  </div>
+                  {houses.length > 1 && (item.tag || (item.start && item.start !== 'normal')) && (
+                    <div>
+                      <label htmlFor={`${key}-house`}>Slaughtered at</label>
+                      <select id={`${key}-house`} value={item.slaughterhouseId ?? ''} required onChange={(e) => onChange({ ...item, slaughterhouseId: e.target.value })}>
+                        <option value="" disabled>Pick one</option>
+                        {houses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              {(!item.start || item.start === 'normal') && item.tag?.trim() && (
+                <p className="muted small" style={{ margin: '6px 0 0' }}>With a tag, it is saved as already delivered to the slaughterhouse.</p>
+              )}
+            </>
+          )}
+        </>
       )}
       <label htmlFor={`${key}-notes`}>Notes for this item</label>
       <input id={`${key}-notes`} value={item.notes} maxLength={300} placeholder="Optional, such as extra crispy" onChange={(e) => onChange({ ...item, notes: e.target.value })} />

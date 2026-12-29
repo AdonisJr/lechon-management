@@ -6,7 +6,7 @@ import { activityLogs, pickupPhotos } from '../src/server/db/schema.js';
 import { read } from '../src/server/forms.js';
 import { createBooking, getBooking } from '../src/server/services/bookings.js';
 import { listProducts } from '../src/server/services/catalog.js';
-import { finishCooking, loadSlot, markReady, saveSlot, startCooking } from '../src/server/services/cooking.js';
+import { finishCooking, loadSlot, saveSlot, startCooking } from '../src/server/services/cooking.js';
 import { saveCustomer } from '../src/server/services/customers.js';
 import {
   MAX_PHOTO_BYTES, addPhoto, photoImage, photosFor, pickupQueue, readPhoto, release, removePhoto,
@@ -31,8 +31,7 @@ async function readyBooking(n) {
   await prepStep(db, admin, { animalIds: herd, to: 'prepared' });
   await loadSlot(db, admin, { slotId: slot.id, animalIds: herd });
   await startCooking(db, admin, { slotId: slot.id, at: new Date(Date.now() - 60 * 60_000) });
-  await finishCooking(db, admin, { slotId: slot.id });
-  await markReady(db, admin, herd);
+  await finishCooking(db, admin, { slotId: slot.id }); // ready for pickup from here
   return { id, herd };
 }
 /** A JPEG as the camera field sends it: a data URL. Only the start of a JPEG is checked, so filler will do. */

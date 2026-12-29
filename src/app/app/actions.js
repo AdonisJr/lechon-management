@@ -13,6 +13,7 @@ import * as bookings from '@/server/services/bookings';
 import * as catalog from '@/server/services/catalog';
 import * as charges from '@/server/services/charges';
 import * as customers from '@/server/services/customers';
+import { moveAhead } from '@/server/services/jump';
 import { recordPayment } from '@/server/services/payments';
 import * as cooking from '@/server/services/cooking';
 import * as pickup from '@/server/services/pickup';
@@ -130,6 +131,13 @@ export const createBookingAction = async (fd) => run('bookings.manage', async (d
   }, { force: fd.get('force') === '1' });
   // Back to the list, which says it was saved and links to it.
   return { to: `/app/bookings?saved=${booking.id}&n=${encodeURIComponent(booking.number)}` };
+});
+
+/** From the booking page: move one animal ahead, such as straight to ready to cook. */
+export const moveAheadAction = async (fd) => run('bookings.manage', async (db, user) => {
+  const v = read(fd, 'moveAhead');
+  const { code } = await moveAhead(db, user, { animalId: v.id, to: v.to, tagNumber: v.tag, slaughterhouseId: v.slaughterhouseId, notes: v.notes });
+  return { message: `${code} moved.` };
 });
 
 export const updateBookingAction = async (fd) => run('bookings.manage', async (db, user) => {
@@ -263,7 +271,7 @@ export const readyAction = async (fd) => run('cooking.manage', async (db, user) 
 });
 export const undoReadyAction = async (fd) => run('cooking.manage', async (db, user) => {
   await cooking.undoReady(db, user, readId(fd.get('id')));
-  return { message: 'Back to preparing for pickup.' };
+  return { message: 'Marked not ready yet.' };
 });
 export const releaseAction = async (fd) => run('pickup.manage', async (db, user) => {
   const { count, status, photoId } = await pickup.release(db, user, read(fd, 'release'), { force: fd.get('force') === '1' });

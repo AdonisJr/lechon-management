@@ -7,10 +7,10 @@ import { createBookingAction, findCustomersAction } from '../../../actions';
 import ItemFields from '../ItemFields';
 
 let nextKey = 1;
-const blank = () => ({ key: nextKey++, productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', notes: '' });
+const blank = () => ({ key: nextKey++, productId: '', service: 'ORDER', packageId: '', kilos: '', price: '', notes: '', start: 'normal', tag: '', slaughterhouseId: '' });
 const blankCharge = () => ({ key: nextKey++, label: '', amount: '' });
 
-export default function NewBooking({ products, methods, today, rates }) {
+export default function NewBooking({ products, methods, today, rates, houses }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [answer, setAnswer] = useState(null);
@@ -119,10 +119,10 @@ export default function NewBooking({ products, methods, today, rates }) {
       <section style={{ display: 'grid', gap: 12 }}>
         <h2 style={{ margin: 0 }}>What they ordered</h2>
         {items.map((item, i) => (
-          <ItemFields key={item.key} item={item} index={i} products={products} rates={rates}
+          <ItemFields key={item.key} item={item} index={i} products={products} rates={rates} houses={houses}
             onChange={(next) => setItems(items.map((x) => (x.key === item.key ? next : x)))}
             onRemove={items.length > 1 ? () => setItems(items.filter((x) => x.key !== item.key)) : null}
-            onCopy={items.length < 50 ? () => setItems(items.flatMap((x) => (x.key === item.key ? [x, { ...x, key: nextKey++ }] : [x]))) : null} />
+            onCopy={items.length < 50 ? () => setItems(items.flatMap((x) => (x.key === item.key ? [x, { ...x, key: nextKey++, tag: '' }] : [x]))) : null} />
         ))}
         <button type="button" className="btn ghost" onClick={() => setItems([...items, blank()])} disabled={items.length >= 50}>Add another item</button>
       </section>

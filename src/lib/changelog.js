@@ -5,6 +5,19 @@
 
 export const changelog = [
   {
+    version: '1.5.0',
+    date: '2026-12-30',
+    title: 'Walk-ins, faster cooking and pickup, product filters',
+    changes: [
+      'New booking: each item has Starts at. Normal, Already slaughtered (waits for preparation) or Ready to cook (goes straight to Cooking), for customers who arrive with their pig. Every whole pig has a Tag box: with Normal and a tag, it is saved as already delivered to the slaughterhouse.',
+      'Booking page: Move ahead on each animal puts it at a later step: retrieved and waiting for preparation, prepared and ready to cook, or ready for pickup. The steps it skips are kept in its history.',
+      'Cooking: each free slot has a search box. Type a customer, tag, code or kilos and pick prepared animals from the dropdown, then Put them in the slot. The Ready to cook list has a search box and scrolls in its own box.',
+      'Finish cooking makes the animals ready for pickup straight away. Not ready yet still puts one back if it needs more work. The Ready for pickup list has a search box and scrolls.',
+      'Pickup searches as you type, and also finds a product or kilos.',
+      'Slaughterhouse, Cooking and Pickup can be filtered by product, such as Lechon or Belly, and printed lists follow the filter.',
+    ],
+  },
+  {
     version: '1.4.2',
     date: '2026-12-24',
     title: 'Shorter slaughterhouse and preparation steps',

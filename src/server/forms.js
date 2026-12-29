@@ -39,6 +39,10 @@ const item = z.object({
   kilos,
   price: pesos('each price'),
   notes: optional('Item notes', 300),
+  // A walk-in that came already slaughtered: where it starts, and its tag. Only New booking sends these.
+  start: z.preprocess((v) => v || 'normal', z.enum(['normal', 'slaughtered', 'ready'], { message: 'Pick where each item starts.' })),
+  tag: optional('Tag', 40),
+  slaughterhouseId: optionalId,
 }).transform(({ price, ...rest }) => ({ ...rest, priceCentavos: price }));
 // An extra charge on a booking, such as cooking the intestines.
 const charge = z.object({
@@ -173,6 +177,13 @@ const schemas = {
     if (v.deposit && !v.depositMethodId) c.addIssue({ code: 'custom', message: 'Pick how the deposit was paid.' });
   }),
   bookingDetails: z.object(pickup),
+  moveAhead: z.object({
+    id,
+    to: z.enum(['retrieved', 'in_storage', 'prepared', 'ready_for_pickup'], { message: 'Pick where to move it.' }),
+    tag: optional('Tag', 40),
+    slaughterhouseId: optionalId,
+    notes: optional('Note', 300),
+  }),
   discount: z.object({ discount }),
   charge,
   item,

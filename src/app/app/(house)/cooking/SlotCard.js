@@ -5,6 +5,7 @@ import {
   finishAnimalAction, finishCookingAction, moveAnimalAction, startCookingAction, undoStartAction, unloadAction,
 } from '../../actions';
 import Form from '../../Form';
+import AddToSlot from './AddToSlot';
 import Elapsed from './Elapsed';
 
 const label = { free: 'Free', loading: 'Loading', cooking: 'Cooking' };
@@ -47,10 +48,12 @@ function Move({ item, slot, targets }) {
   );
 }
 
-/** One slot: what is in it, and the next thing to do with it. */
-export default function SlotCard({ slot, targets = [] }) {
+/** One slot: what is in it, and the next thing to do with it. `cards` are the prepared animals that can go in. */
+export default function SlotCard({ slot, targets = [], cards = [] }) {
   const today = manilaDay();
   const { state, run, items } = slot;
+  const room = slot.capacity - items.length;
+  const canAdd = slot.active && state !== 'cooking' && room > 0 && cards.length > 0;
   const at = (moment) => `${manilaDay(moment) === today ? '' : 'yesterday, '}${formatTime(moment)}`;
   return (
     <article className={`slot ${state}`}>
@@ -73,7 +76,7 @@ export default function SlotCard({ slot, targets = [] }) {
       {state === 'free' && (
         <p className="muted small" style={{ margin: 0 }}>
           {slot.lastFinishedAt ? `Last cooking finished ${manilaDay(slot.lastFinishedAt) === today ? '' : 'on another day, '}${formatTime(slot.lastFinishedAt)}.` : 'Not used yet.'}
-          {' '}Tick prepared animals above to put them here.
+          {cards.length ? ' Add prepared animals below.' : ' Nothing prepared to put in yet.'}
         </p>
       )}
 
@@ -106,7 +109,7 @@ export default function SlotCard({ slot, targets = [] }) {
                     </Form>
                   )}
                   {state === 'cooking' && items.length > 1 && (
-                    <Form action={finishAnimalAction} confirm={`Mark ${i.code} cooked and take it out of ${slot.name}? The others keep cooking.`}>
+                    <Form action={finishAnimalAction} confirm={`Mark ${i.code} cooked and ready for pickup, and take it out of ${slot.name}? The others keep cooking.`}>
                       <input type="hidden" name="id" value={i.animalId} />
                       <button className="btn ghost small">Done</button>
                     </Form>
@@ -132,6 +135,7 @@ export default function SlotCard({ slot, targets = [] }) {
       )}
 
       <div className="acts">
+        {canAdd && <AddToSlot slot={{ id: slot.id, name: slot.name, room }} cards={cards} />}
         {state === 'loading' && (
           <Form action={startCookingAction} submit={`Start cooking (${items.length})`}>
             <input type="hidden" name="slotId" value={slot.id} />
@@ -140,7 +144,7 @@ export default function SlotCard({ slot, targets = [] }) {
         )}
         {state === 'cooking' && (
           <Form action={finishCookingAction} submit={items.length > 1 ? `Finish all (${items.length})` : 'Finish cooking'}
-            confirm={`Finish cooking in ${slot.name}? ${items.length === 1 ? 'Its animal is' : `All ${items.length} animals are`} marked cooked and the slot becomes free.`}>
+            confirm={`Finish cooking in ${slot.name}? ${items.length === 1 ? 'Its animal is' : `All ${items.length} animals are`} marked cooked and ready for pickup, and the slot becomes free.`}>
             <input type="hidden" name="slotId" value={slot.id} />
             <details className="more earlier">
               <summary>Add a note or an earlier time</summary>
