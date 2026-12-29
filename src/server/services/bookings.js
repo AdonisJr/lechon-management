@@ -14,8 +14,9 @@ import { chargesFor, checkDiscount, totalsOf } from './charges.js';
 import { phoneKey, saveCustomer } from './customers.js';
 import { addPayment } from './payments.js';
 import { noticesFor, photosFor } from './pickup.js';
+import { stepAhead } from './jump.js';
 import { prepRecordsFor } from './preparation.js';
-import { closeTags } from './slaughterhouse.js';
+import { advance, closeTags } from './slaughterhouse.js';
 
 /** Bookings per page on the list: 20 unless the person picks more. */
 export const PAGE_SIZES = [20, 50, 100];
@@ -52,6 +53,7 @@ async function priceItems(tx, items) {
  * A request for several of the same (quantity above 1) is saved as that many separate lines.
  */
 async function insertItems(tx, actor, bookingId, priced) {
+  const made = [];
   for (const { item, listPriceCentavos, route } of priced) {
     const status = initialStatus(route, item.service);
     for (let n = 0; n < (item.quantity ?? 1); n += 1) {
@@ -60,16 +62,39 @@ async function insertItems(tx, actor, bookingId, priced) {
         kilos: item.kilos ?? null, listPriceCentavos, unitPriceCentavos: item.priceCentavos,
         quantity: 1, notes: item.notes ?? null,
       }).returning();
-      const [made] = await tx.insert(animals).values({ bookingItemId: row.id, unitNumber: 1, route, status }).returning({ id: animals.id });
-      await tx.insert(animalStatusHistory).values({ animalId: made.id, toStatus: status, userId: actor.id, remarks: 'Booked' });
+      const [animal] = await tx.insert(animals).values({ bookingItemId: row.id, unitNumber: 1, route, status }).returning({ id: animals.id });
+      await tx.insert(animalStatusHistory).values({ animalId: animal.id, toStatus: status, userId: actor.id, remarks: 'Booked' });
+      made.push({ id: animal.id, route, status, item });
     }
   }
+  return made;
+}
+
+const walkInNote = 'Walk-in: came already slaughtered';
+
+/**
+ * Where a new animal starts. A walk-in that came already slaughtered skips the steps before: 'slaughtered' waits for
+ * preparation, 'ready' goes straight to cooking. Each skipped step is still recorded, with the tag if one was given.
+ * A normal slaughterhouse animal booked with its tag is already at the slaughterhouse: it is marked delivered.
+ */
+async function skipAhead(tx, actor, { id, route, status, item }) {
+  const slaughterhouseId = item.slaughterhouseId ?? undefined;
+  if (!item.start || item.start === 'normal') {
+    if (item.tag && route === 'slaughterhouse') {
+      await advance(tx, actor, { animalIds: [id], to: 'delivered', slaughterhouseId, tagNumber: item.tag, remarks: 'Already at the slaughterhouse when booked' });
+    }
+    return;
+  }
+  const to = item.start === 'ready' ? 'prepared' : route === 'slaughterhouse' ? 'retrieved' : 'in_storage';
+  if (to === 'in_storage' && status === 'in_storage') return; // our own stock already waits for preparation
+  await stepAhead(tx, actor, id, to, { tagNumber: item.tag, slaughterhouseId, note: walkInNote });
 }
 
 /**
  * Take a booking. customer is { id } for an existing customer or { name, phone } for a new one.
  * charges are extras such as [{ label: 'Cook the intestines', amountCentavos: 30000 }]; discountCentavos is a fixed
- * amount off the whole booking. Everything is saved together, or nothing is.
+ * amount off the whole booking. An item's start ('normal', 'slaughtered' or 'ready', with an optional tag and
+ * slaughterhouseId) lets a walk-in skip ahead (see skipAhead). Everything is saved together, or nothing is.
  */
 export async function createBooking(db, actor, input, { force = false } = {}) {
   const { customer, pickupDay, pickupTime, notes, items, deposit, charges = [], discountCentavos = 0 } = input;
@@ -90,7 +115,7 @@ export async function createBooking(db, actor, input, { force = false } = {}) {
       number: await nextNumber(tx, Number(bookedOn.slice(0, 4))),
       customerId, bookedOn, pickupAt: manilaMoment(pickupDay, pickupTime), notes: notes ?? null, createdBy: actor.id,
     }).returning();
-    await insertItems(tx, actor, booking.id, priced);
+    for (const animal of await insertItems(tx, actor, booking.id, priced)) await skipAhead(tx, actor, animal);
     if (charges.length) {
       await tx.insert(bookingCharges).values(charges.map((c) => ({ bookingId: booking.id, label: c.label, amountCentavos: c.amountCentavos, createdBy: actor.id })));
     }

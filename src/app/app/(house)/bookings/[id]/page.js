@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { kindOf, responsibility, statusLabels, trail } from '@/lib/animals';
+import { atSlaughterhouse, jumpTargets, kindOf, responsibility, statusLabels, trail } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
 import { formatDateTime, formatDay } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
@@ -7,8 +7,9 @@ import { can } from '@/lib/permissions';
 import { bookingTimeline, cookingSteps } from '@/lib/trace';
 import { getDb } from '@/server/db/client';
 import { listPaymentMethods } from '@/server/services/settings';
+import { listSlaughterhouses } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
-import { cancelBookingAction, recordPaymentAction, removePhotoAction } from '../../../actions';
+import { cancelBookingAction, moveAheadAction, recordPaymentAction, removePhotoAction } from '../../../actions';
 import CookSteps from '../../../CookSteps';
 import Form from '../../../Form';
 import { loadBooking } from './load';
@@ -20,7 +21,8 @@ export async function generateMetadata({ params }) {
 
 export default async function Booking({ params }) {
   const user = await requirePage('bookings.manage');
-  const [b, methods] = await Promise.all([loadBooking(params), listPaymentMethods(getDb())]);
+  const [b, methods, allHouses] = await Promise.all([loadBooking(params), listPaymentMethods(getDb()), listSlaughterhouses(getDb())]);
+  const houses = allHouses.filter((h) => h.active);
   const { total, paid, balance, payment, extras, discount, subtotal } = b.summary;
   const charges = b.charges.filter((c) => !c.removedAt);
   const open = b.status !== 'cancelled';
@@ -77,6 +79,37 @@ export default async function Booking({ params }) {
                     </p>
                   )}
                   <CookSteps steps={cookingSteps(a.cooking)} when={formatDateTime} />
+                  {open && jumpTargets(a).length > 0 && (
+                    <details className="more noprint">
+                      <summary>Move ahead</summary>
+                      <Form action={moveAheadAction} submit={`Move ${a.code}`} className="moveform">
+                        <input type="hidden" name="id" value={a.id} />
+                        <label htmlFor={`to${a.id}`}>Move to</label>
+                        <select id={`to${a.id}`} name="to" required defaultValue="">
+                          <option value="" disabled>Pick a step</option>
+                          {jumpTargets(a).map((t) => <option key={t.to} value={t.to}>{t.label}</option>)}
+                        </select>
+                        {a.route === 'slaughterhouse' && !a.trip?.tagNumber && (a.status === 'awaiting_delivery' || atSlaughterhouse.includes(a.status)) && (
+                          <>
+                            <label htmlFor={`tg${a.id}`}>Tag number</label>
+                            <input id={`tg${a.id}`} name="tag" maxLength={40} placeholder="Optional, the mark on it" />
+                          </>
+                        )}
+                        {a.route === 'slaughterhouse' && a.status === 'awaiting_delivery' && houses.length > 1 && (
+                          <>
+                            <label htmlFor={`sh${a.id}`}>Slaughtered at</label>
+                            <select id={`sh${a.id}`} name="slaughterhouseId" required defaultValue="">
+                              <option value="" disabled>Pick one</option>
+                              {houses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+                            </select>
+                          </>
+                        )}
+                        <label htmlFor={`nt${a.id}`}>Note</label>
+                        <input id={`nt${a.id}`} name="notes" maxLength={300} placeholder="Optional" />
+                        <p className="muted small" style={{ margin: 0 }}>The steps it skips are recorded in its history.</p>
+                      </Form>
+                    </details>
+                  )}
                   {a.photos.length > 0 && (
                     <div className="photos" aria-label={`Who collected ${a.code}`}>
                       {a.photos.map((p) => (

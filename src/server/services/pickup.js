@@ -174,23 +174,24 @@ export async function noticesFor(db, bookingIds) {
     .map((r) => ({ ...r.notice, by: r.by, label: noticeMethods[r.notice.method] }));
 }
 
-/** Does a booking match a pickup search: customer name or phone, booking number, animal code or slaughterhouse tag? */
+/** Does a booking match a pickup search: customer name or phone, booking number, or an animal's code, tag, product or kilos? */
 function matches(book, q) {
   const text = q.trim().toLowerCase();
   if (!text) return true;
   const digits = /[a-z]/i.test(text) ? '' : text.replace(/\D/g, '');
-  return [book.customerName, book.number, ...book.animals.flatMap((a) => [a.code, a.tag])]
+  return [book.customerName, book.number, ...book.animals.flatMap((a) => [a.code, a.tag, a.productName, a.kilos ? `${Number(a.kilos)} kg` : null, a.kilos ? `${Number(a.kilos)}kg` : null])]
     .some((v) => v?.toLowerCase().includes(text))
     || Boolean(digits && book.customerPhone?.replace(/\D/g, '').includes(digits));
 }
 
 /**
- * The pickup queue for a day (today unless asked), narrowed by a search (see matches) and a pickup time window:
+ * The pickup queue for a day (today unless asked), narrowed by a search (see matches), a pickup time window and a product
+ * (bookings with at least one animal of it; collected lists only that product's animals):
  * ready (bookings with animals ready to hand over), waiting (not ready yet, or being packed) and collected (animals
  * handed over that day, newest first). Today's queue also holds late bookings and any with animals already cooked;
  * another day's holds the open bookings due that day.
  */
-export async function pickupQueue(db, { day: asked, q = '', after = '', before = '' } = {}) {
+export async function pickupQueue(db, { day: asked, q = '', after = '', before = '', productId } = {}) {
   const today = manilaDay();
   const day = isDay(asked) ? asked : today;
   const start = manilaMoment(day, '00:00');
@@ -232,7 +233,7 @@ export async function pickupQueue(db, { day: asked, q = '', after = '', before =
     const lines = items.filter((i) => i.item.bookingId === booking.id);
     const own = herd.filter((h) => h.bookingId === booking.id).map(({ animal, tag }) => {
       const { item, productName } = lines.find((l) => l.item.id === animal.bookingItemId);
-      return { ...animal, tag, productName, quantity: item.quantity, size: sizeOf(animal.route, item.kilos), kilos: item.kilos, service: item.service };
+      return { ...animal, tag, productId: item.productId, productName, quantity: item.quantity, size: sizeOf(animal.route, item.kilos), kilos: item.kilos, service: item.service };
     });
     const summary = summarize({
       status: booking.status, items: lines.map((l) => l.item), animals: own, payments: paid.filter((p) => p.bookingId === booking.id),
@@ -250,7 +251,7 @@ export async function pickupQueue(db, { day: asked, q = '', after = '', before =
       notices: notices.filter((n) => n.bookingId === booking.id),
     };
   }).sort((a, b) => a.pickupAt - b.pickupAt)
-    .filter((b) => matches(b, q) && inTimeRange(b.pickupAt, { after, before }));
+    .filter((b) => matches(b, q) && inTimeRange(b.pickupAt, { after, before }) && (!productId || b.animals.some((a) => a.productId === productId)));
 
   return {
     today,
@@ -261,9 +262,10 @@ export async function pickupQueue(db, { day: asked, q = '', after = '', before =
     collected: handed.filter((h) => books.some((b) => b.id === h.bookingId)).map((h) => {
       const book = books.find((b) => b.id === h.bookingId);
       const animal = book.animals.find((a) => a.id === h.entry.animalId);
+      if (productId && animal.productId !== productId) return null;
       const photo = photos.filter((p) => p.bookingId === book.id && p.animalIds.includes(animal.id)).at(-1) ?? null; // the latest
       return { ...h.entry, by: h.by, booking: { id: book.id, number: book.number, customerName: book.customerName }, animal, photo };
-    }),
+    }).filter(Boolean),
   };
 }
 

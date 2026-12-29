@@ -93,10 +93,11 @@ test('finishing keeps the times and how long it took, and frees the slot', async
   assert.equal(run.finishedByName, admin.name);
   assert.equal(run.notes, 'Crispy skin');
   const a = (await getBooking(db, run.items[0].bookingId)).animals[0];
-  assert.equal(a.status, 'cooked');
+  assert.equal(a.status, 'ready_for_pickup'); // finishing makes it ready for pickup
   assert.equal(a.cooking.at(-1).slotName, 'Slot 1');
   assert.ok(a.cooking.at(-1).item.startedAt && a.cooking.at(-1).item.finishedAt);
-  assert.equal(a.history.at(-1).remarks, 'Slot 1, cooked in 2 h 30 min. Crispy skin');
+  assert.equal(a.history.at(-2).remarks, 'Slot 1, cooked in 2 h 30 min. Crispy skin');
+  assert.equal(a.history.at(-1).remarks, 'Ready for pickup');
   // the sixth belly can now go in
   await loadSlot(db, admin, { slotId: slot1.id, animalIds: [(await getBooking(db, run.items[0].bookingId)).animals[5].id] });
 });
@@ -175,7 +176,7 @@ test('one animal can be done early; the slot frees when the last is done', async
   assert.equal(s.state, 'cooking');
   assert.equal(s.items.length, 1);
   assert.equal(s.left[0].state, 'done');
-  assert.deepEqual(await statuses(booking.id), ['cooked', 'cooking']);
+  assert.deepEqual(await statuses(booking.id), ['ready_for_pickup', 'cooking']);
   await assert.rejects(undoStart(db, admin, slot3.id), /already done, were moved/);
   // still no new animals while the other one cooks
   const { animals: more } = await bellies(1);
@@ -230,7 +231,7 @@ test('moving a cooking animal keeps its cooking time; a free slot starts cooking
   assert.deepEqual(trail.map((t) => [t.slotName, t.movedTo ?? null, Boolean(t.item.finishedAt)]), [['Pit A', 'Pit D', false], ['Pit D', null, true]]);
 });
 
-test('cooked animals wait for pickup; ready, undo, and cook again if not done enough', async () => {
+test('finished animals are ready for pickup; not ready yet, ready again, and cook again if not done enough', async () => {
   const k1 = await saveSlot(db, admin, { name: 'Kiln 1', size: 'large', capacity: 2 });
   const k2 = await saveSlot(db, admin, { name: 'Kiln 2', size: 'large', capacity: 2 });
   const { animals, booking } = await bellies(2);
@@ -241,14 +242,16 @@ test('cooked animals wait for pickup; ready, undo, and cook again if not done en
   await startCooking(db, admin, { slotId: k1.id, at: ago(120) });
   await finishCooking(db, admin, { slotId: k1.id });
   let out = (await pickupBoard(db)).filter((r) => r.bookingId === booking.id);
-  assert.deepEqual(out.map((r) => [r.status, r.took, r.slots.join()]), [['cooked', '2 h', 'Kiln 1'], ['cooked', '2 h', 'Kiln 1']]);
+  assert.deepEqual(out.map((r) => [r.status, r.took, r.slots.join()]), [['ready_for_pickup', '2 h', 'Kiln 1'], ['ready_for_pickup', '2 h', 'Kiln 1']]);
 
-  // ready for pickup, and back
-  await markReady(db, admin, [a.id]);
-  assert.deepEqual(await statuses(booking.id), ['ready_for_pickup', 'cooked']);
-  await assert.rejects(markReady(db, admin, [a.id]), /preparing for pickup|ready for pickup/i);
+  // not ready yet, and ready again
+  await assert.rejects(markReady(db, admin, [a.id]), /ready for pickup/i);
   await undoReady(db, admin, a.id);
+  assert.deepEqual(await statuses(booking.id), ['cooked', 'ready_for_pickup']);
   await assert.rejects(undoReady(db, admin, a.id), /not marked ready/);
+  await markReady(db, admin, [a.id]);
+  assert.deepEqual(await statuses(booking.id), ['ready_for_pickup', 'ready_for_pickup']);
+  await undoReady(db, admin, a.id);
 
   // b is not cooked enough: into a free slot, it starts again now
   const again = await cookAgain(db, admin, { animalId: b.id, toSlotId: k2.id });

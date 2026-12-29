@@ -4,14 +4,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { loadSlotAction } from '../../actions';
+import { matches } from './search';
 
-/** Prepared animals. Tick some, pick a slot that is not cooking, and put them in. */
+/** Prepared animals, searchable and scrolling in their own box. Tick some, pick a slot that is not cooking, and put them in. */
 export default function ReadyList({ cards, slots }) {
   const router = useRouter();
   const [picked, setPicked] = useState([]);
   const [slotId, setSlotId] = useState('');
   const [answer, setAnswer] = useState(null);
   const [pending, start] = useTransition();
+  const [q, setQ] = useState('');
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const open = slots.filter((s) => s.room > 0);
 
@@ -28,17 +30,22 @@ export default function ReadyList({ cards, slots }) {
   }
 
   if (!cards.length) return <p className="muted">Nothing prepared and waiting. Animals show up here once they are marked prepared.</p>;
-  const all = picked.length === cards.length;
+  const shown = cards.filter((c) => matches(c, q));
+  const all = shown.length > 0 && shown.every((c) => picked.includes(c.id));
   return (
     <>
-      {cards.length > 1 && (
-        <label className="check selectall">
-          <input type="checkbox" checked={all} onChange={() => setPicked(all ? [] : cards.map((c) => c.id))} />
-          Select all {cards.length}
-        </label>
-      )}
-      <div className="shboard">
-        {cards.map((c) => (
+      <div className="readytools">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customer, tag, code, kilos…" aria-label="Search prepared animals" />
+        {shown.length > 1 && (
+          <label className="check selectall">
+            <input type="checkbox" checked={all} onChange={() => setPicked(all ? picked.filter((id) => !shown.some((c) => c.id === id)) : [...new Set([...picked, ...shown.map((c) => c.id)])])} />
+            Select all {shown.length}
+          </label>
+        )}
+      </div>
+      {!shown.length && <p className="muted">Nothing prepared matches “{q}”.</p>}
+      <div className="shboard readyscroll">
+        {shown.map((c) => (
           <article key={c.id} className={`animal sh${c.late ? ' late' : ''}${picked.includes(c.id) ? ' picked' : ''}`}>
             <div className="top">
               <label className="pick" title="Select">

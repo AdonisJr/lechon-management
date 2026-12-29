@@ -4,7 +4,7 @@ import { can } from '../src/lib/permissions.js';
 import { seed } from '../src/server/db/seed.js';
 import { cancelBooking, createBooking, getBooking } from '../src/server/services/bookings.js';
 import { listProducts } from '../src/server/services/catalog.js';
-import { finishCooking, loadSlot, markReady, saveSlot, startCooking } from '../src/server/services/cooking.js';
+import { finishCooking, loadSlot, pickupBoard, saveSlot, startCooking, undoReady } from '../src/server/services/cooking.js';
 import { saveCustomer } from '../src/server/services/customers.js';
 import { recordPayment } from '../src/server/services/payments.js';
 import { addNotice, pickupCounts, pickupQueue, release, undoRelease } from '../src/server/services/pickup.js';
@@ -31,7 +31,7 @@ async function cookedBooking(n, ready = n, { price = 300000, pickupDay = today, 
   await loadSlot(db, admin, { slotId: slot.id, animalIds: herd });
   await startCooking(db, admin, { slotId: slot.id, at: new Date(Date.now() - 60 * 60_000) });
   await finishCooking(db, admin, { slotId: slot.id });
-  if (ready) await markReady(db, admin, herd.slice(0, ready));
+  for (const animalId of herd.slice(ready)) await undoReady(db, admin, animalId); // finishing made them all ready
   return { id, herd };
 }
 const statusOf = async (id) => (await getBooking(db, id)).status;
@@ -65,7 +65,7 @@ test('only ready animals are released, and only from their own booking', async (
   const { id, herd } = await cookedBooking(2, 1);
   const other = await cookedBooking(1);
   await recordPayment(db, admin, id, { amountCentavos: 600000, methodId: cash.id });
-  await assert.rejects(release(db, admin, { bookingId: id, animalIds: [herd[1]] }), /preparing for pickup\. Only animals ready/);
+  await assert.rejects(release(db, admin, { bookingId: id, animalIds: [herd[1]] }), /not ready yet\. Only animals ready/);
   await assert.rejects(release(db, admin, { bookingId: id, animalIds: [other.herd[0]] }), /not on this booking/);
   await assert.rejects(release(db, admin, { bookingId: id, animalIds: [] }), /Pick at least one/);
 });
@@ -111,4 +111,30 @@ test('the queue: ready, not ready yet, and collected today', async () => {
   assert.equal(after.collected[0].animal.id, ready.herd[0]);
   const counts = await pickupCounts(db);
   assert.ok(counts.collected >= 1 && counts.ready >= 1);
+});
+
+test('pickup and the cooked lists can show one product only', async () => {
+  const pig = (await listProducts(db)).find((p) => p.name === 'Whole pig');
+  const { id, herd } = await cookedBooking(1);
+  const shown = async (productId) => {
+    const { books, collected } = await pickupQueue(db, { productId });
+    return { books: books.map((b) => b.id), collected: collected.map((c) => c.animal.id) };
+  };
+  assert.ok((await shown(belly.id)).books.includes(id));
+  assert.ok(!(await shown(pig.id)).books.includes(id));
+  await recordPayment(db, admin, id, { amountCentavos: 300000, methodId: cash.id });
+  await release(db, admin, { bookingId: id, animalIds: herd });
+  assert.ok((await shown(belly.id)).collected.includes(herd[0]));
+  assert.ok(!(await shown(pig.id)).collected.includes(herd[0]));
+  // the cooking page's lists
+  const { id: next } = await cookedBooking(1, 0);
+  const out = async (productId) => (await pickupBoard(db, { productId })).map((r) => r.bookingId);
+  assert.ok((await out(belly.id)).includes(next));
+  assert.ok(!(await out(pig.id)).includes(next));
+});
+
+test('the pickup search also finds a product', async () => {
+  const { id } = await cookedBooking(1);
+  assert.ok((await pickupQueue(db, { q: 'pork belly' })).books.some((b) => b.id === id));
+  assert.ok(!(await pickupQueue(db, { q: 'whole pig' })).books.some((b) => b.id === id));
 });
