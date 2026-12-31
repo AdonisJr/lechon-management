@@ -162,7 +162,7 @@ export default function NewBooking({ products, methods, today, rates, houses }) 
 
       <div className="totalbar">
         <span>
-          <span className="big" style={{ fontSize: 30 }}>{formatPesos(total)}</span> {unpriced && <span>, some prices missing</span>}
+          <span className="big" style={{ fontSize: 30 }}>{formatPesos(total)}</span> {unpriced && <span>, plus items with no price yet</span>}
           {(extras > 0 || off > 0) && (
             <span className="small" style={{ display: 'block' }}>
               Items {formatPesos(itemsTotal)}{extras > 0 ? ` + extras ${formatPesos(extras)}` : ''}{off > 0 ? ` − discount ${formatPesos(off)}` : ''}

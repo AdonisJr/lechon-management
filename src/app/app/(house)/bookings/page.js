@@ -45,6 +45,7 @@ function pageNumbers(page, pages) {
 function PayBadge({ b }) {
   if (b.status === 'cancelled') return b.paid > 0 ? <span className="pill hot">Refund due</span> : null;
   if (b.balance < 0) return <span className="pill hot">Refund due</span>;
+  if (b.unpriced) return <span className="pill y">No price yet</span>;
   if (b.total === 0) return <span className="pill off">Nothing to pay</span>;
   if (b.balance === 0) return <span className="pill ok">Paid</span>;
   if (b.paid > 0) return <span className="pill y">{formatPesos(b.balance)} due</span>;

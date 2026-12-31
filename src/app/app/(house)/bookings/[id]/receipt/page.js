@@ -50,7 +50,7 @@ export default async function Receipt({ params }) {
             <tbody>
               {lines(b).map((l) => (
                 <tr key={l.key}>
-                  <td>{l.productName}, {l.service}{l.kilos ? `, ${Number(l.kilos)} kg` : ''}<br /><span className="muted">{formatPesos(l.price)} each</span></td>
+                  <td>{l.productName}, {l.service}{l.kilos ? `, ${Number(l.kilos)} kg` : ''}<br /><span className="muted">{l.price ? `${formatPesos(l.price)} each` : l.kilos ? 'Price to follow' : 'Kilos and price to follow'}</span></td>
                   <td className="r">{l.n}</td><td className="r">{formatPesos(l.price * l.n)}</td>
                 </tr>
               ))}

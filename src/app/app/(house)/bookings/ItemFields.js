@@ -81,14 +81,19 @@ export default function ItemFields({ item, index, products, rates, houses, onCha
       <div className="grid2">
         <div>
           <label htmlFor={`${key}-kilos`}>Kilos</label>
-          <input id={`${key}-kilos`} inputMode="decimal" value={item.kilos} placeholder={weighed ? 'Weigh it' : 'Optional'} required={weighed}
+          <input id={`${key}-kilos`} inputMode="decimal" value={item.kilos} placeholder={weighed ? 'Not weighed yet' : 'Optional'}
             onChange={(e) => onChange(weighed ? { ...item, kilos: e.target.value, packageId: '', price: priceFor(e.target.value) } : { ...item, kilos: e.target.value })} />
         </div>
         <div>
           <label htmlFor={`${key}-price`}>Price, ₱</label>
-          <input id={`${key}-price`} inputMode="decimal" value={item.price} required onChange={(e) => onChange({ ...item, price: e.target.value, packageId: item.packageId })} />
+          <input id={`${key}-price`} inputMode="decimal" value={item.price} placeholder="Not known yet" onChange={(e) => onChange({ ...item, price: e.target.value, packageId: item.packageId })} />
         </div>
       </div>
+      {!String(item.price ?? '').trim() && (
+        <p className="muted small" style={{ margin: '6px 0 0' }}>
+          {String(item.kilos ?? '').trim() ? 'No price yet' : 'No kilos and price yet'}: it is saved with a note, and can be filled in later on Change booking.
+        </p>
+      )}
       {weighed && (
         <p className="muted small" style={{ margin: '6px 0 0' }}>
           LABOR by weight: {laborRule(rates, formatPesos)}. The price fills in from the kilos; you can still change it.

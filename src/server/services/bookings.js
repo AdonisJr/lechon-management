@@ -282,6 +282,8 @@ export async function listBookings(db, { q = '', customerId, status, service, pr
     id: bookings.id, number: bookings.number, status: bookings.status, pickupAt: bookings.pickupAt, bookedOn: bookings.bookedOn,
     customerId: customers.id, customerName: customers.name, customerPhone: customers.phone, total, paid, what, herd,
     extras, discountCentavos: bookings.discountCentavos,
+    unpriced: sql`(${bookings.status} <> 'cancelled' and exists (select 1 from ${bookingItems} join ${animals} on ${animals.bookingItemId} = ${bookingItems.id}
+      where ${bookingItems.bookingId} = ${bookings.id} and ${bookingItems.unitPriceCentavos} = 0 and ${animals.status} <> 'cancelled'))`.mapWith(Boolean),
   }).from(bookings).innerJoin(customers, eq(customers.id, bookings.customerId)).where(where)
     .orderBy(upcoming ? asc(bookings.pickupAt) : desc(bookings.pickupAt), desc(bookings.id))
     .limit(size).offset((current - 1) * size);

@@ -19,7 +19,7 @@ export default function WeighedPrice({ id, kilos: startKilos, price: startPrice,
             if (c !== null) setPrice(pesosInput(c));
           }} />
         </div>
-        <div><label htmlFor={`p${id}`}>Price each, ₱</label><input id={`p${id}`} name="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
+        <div><label htmlFor={`p${id}`}>Price each, ₱</label><input id={`p${id}`} name="price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Not known yet" /></div>
       </div>
       <p className="muted small" style={{ margin: '6px 0 0' }}>LABOR by weight: {laborRule(rates, formatPesos)}.</p>
     </>

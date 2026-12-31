@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isUntouched, kindOf } from '@/lib/animals';
+import { isUntouched, kindOf, priceNote } from '@/lib/animals';
 import { manilaDay, manilaTime } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
 import { getDb } from '@/server/db/client';
@@ -58,10 +58,11 @@ export default async function EditBooking({ params }) {
             <Form key={i.id} action={updateItemAction} submit="Save" className="item">
               <input type="hidden" name="id" value={i.id} />
               <b>{i.productName} · {i.service} · {b.animals.filter((a) => a.bookingItemId === i.id && a.status !== 'cancelled').length} booked</b>
-              {weighed(i) ? <WeighedPrice id={i.id} kilos={i.kilos != null ? String(Number(i.kilos)) : ''} price={pesosInput(i.unitPriceCentavos)} rates={rates} /> : (
+              {priceNote(i) && <span className="pill y" style={{ justifySelf: 'start' }}>{priceNote(i)}</span>}
+              {weighed(i) ? <WeighedPrice id={i.id} kilos={i.kilos != null ? String(Number(i.kilos)) : ''} price={i.unitPriceCentavos ? pesosInput(i.unitPriceCentavos) : ''} rates={rates} /> : (
                 <div className="grid2">
                   <div><label htmlFor={`k${i.id}`}>Kilos</label><input id={`k${i.id}`} name="kilos" inputMode="decimal" defaultValue={i.kilos ?? ''} /></div>
-                  <div><label htmlFor={`p${i.id}`}>Price each, ₱</label><input id={`p${i.id}`} name="price" inputMode="decimal" defaultValue={pesosInput(i.unitPriceCentavos)} required /></div>
+                  <div><label htmlFor={`p${i.id}`}>Price each, ₱</label><input id={`p${i.id}`} name="price" inputMode="decimal" defaultValue={i.unitPriceCentavos ? pesosInput(i.unitPriceCentavos) : ''} placeholder="Not known yet" /></div>
                 </div>
               )}
               <label htmlFor={`n${i.id}`}>Notes</label>

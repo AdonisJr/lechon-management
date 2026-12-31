@@ -10,11 +10,14 @@ export function summarize({ status, items, animals, payments, charges = [], disc
   const total = subtotal - discount;
   const paid = payments.filter((p) => !p.voidedAt).reduce((sum, p) => sum + p.amountCentavos, 0);
   const balance = total - paid;
+  // A line saved before its price was known (price 0) still has an animal to charge for.
+  const unpriced = status !== 'cancelled' && items.some((i) => !i.unitPriceCentavos && active(i.id) > 0);
   let payment = 'Unpaid';
   if (balance < 0 || (status === 'cancelled' && paid > 0)) payment = 'Refund due';
+  else if (unpriced) payment = 'No price yet';
   else if (paid > 0) payment = balance === 0 ? 'Fully paid' : 'Partially paid';
   else if (total === 0) payment = 'Nothing to pay';
-  return { itemsTotal, extras, subtotal, discount, total, paid, balance, payment };
+  return { itemsTotal, extras, subtotal, discount, total, paid, balance, payment, unpriced };
 }
 
 export const bookingStatusLabels = {

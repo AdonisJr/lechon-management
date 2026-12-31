@@ -5,6 +5,17 @@
 
 export const changelog = [
   {
+    version: '1.6.0',
+    date: '2026-12-31',
+    title: 'Book before the kilos and price are known',
+    changes: [
+      'New booking: kilos and price can be left blank, such as a LABOR pig not weighed yet. The tag can still be typed, so it is saved as at the slaughterhouse with its mark.',
+      'Bookings left without a price show "No kilos and price yet" on the item and "No price yet" instead of a payment status, on the booking and in the bookings list. Fill them in on Change booking: for LABOR by weight, typing the kilos works out the price.',
+      'The receipt shows "Kilos and price to follow" for those items.',
+      'Pickup asks to confirm before releasing an animal that still has no price.',
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-30',
     title: 'Walk-ins, faster cooking and pickup, product filters',
