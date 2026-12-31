@@ -140,6 +140,13 @@ export const moveAheadAction = async (fd) => run('bookings.manage', async (db, u
   return { message: `${code} moved.` };
 });
 
+/** From the booking page: add or fix the slaughterhouse tag on an animal, at any step after delivery. */
+export const setTagAction = async (fd) => run('bookings.manage', async (db, user) => {
+  const v = read(fd, 'setTag');
+  const { code, tag } = await slaughter.setTag(db, user, { animalId: v.id, tagNumber: v.tag });
+  return { message: `${code} is tagged ${tag}.` };
+});
+
 export const updateBookingAction = async (fd) => run('bookings.manage', async (db, user) => {
   await bookings.updateBookingDetails(db, user, readId(fd.get('id')), read(fd, 'bookingDetails'));
   return { message: 'Saved.' };

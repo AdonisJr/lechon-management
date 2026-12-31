@@ -5,6 +5,15 @@
 
 export const changelog = [
   {
+    version: '1.6.1',
+    date: '2026-12-31',
+    title: 'Add or fix a tag later, and tags on cooking slots',
+    changes: [
+      'Booking page: each animal that went to the slaughterhouse has Add tag (or Fix tag), at any step, even while cooking. Its step stays the same, and the change is logged with who made it.',
+      'Cooking: each animal in a slot shows its tag next to the pickup time.',
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-31',
     title: 'Book before the kilos and price are known',

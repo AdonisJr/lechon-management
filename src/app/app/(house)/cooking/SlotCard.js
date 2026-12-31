@@ -91,7 +91,7 @@ export default function SlotCard({ slot, targets = [], cards = [] }) {
                   <span className="who">
                     {i.productName}{i.quantity > 1 ? `, ${i.unitNumber} of ${i.quantity}` : ''}{i.size ? ` · ${i.size}` : ''} · {kindOf(i.service, i.kilos)}<br />
                     <Link href={`/app/bookings/${i.bookingId}`}>{i.customerName}</Link>
-                    <span className="muted small"> · pickup {formatTime(i.pickupAt)}{manilaDay(i.pickupAt) === today ? '' : ' (another day)'}</span>
+                    <span className="muted small"> · pickup {formatTime(i.pickupAt)}{manilaDay(i.pickupAt) === today ? '' : ' (another day)'}{i.tag && <> · <span style={{ whiteSpace: 'nowrap' }}>Tag <b className="ink">{i.tag}</b></span></>}</span>
                     {i.again && <span className="pill y again">Cooking again</span>}
                     {(i.movedFrom || ownClock) && (
                       <span className="muted small"><br />

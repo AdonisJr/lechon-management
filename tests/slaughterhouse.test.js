@@ -9,7 +9,7 @@ import { cancelAnimal, cancelBooking, createBooking, getBooking } from '../src/s
 import { listProducts } from '../src/server/services/catalog.js';
 import { saveCustomer } from '../src/server/services/customers.js';
 import {
-  advance, board, listSlaughterhouses, saveSlaughterhouse, setSlaughterhouseActive, slaughterCounts, undoStep,
+  advance, board, listSlaughterhouses, saveSlaughterhouse, setSlaughterhouseActive, setTag, slaughterCounts, undoStep,
 } from '../src/server/services/slaughterhouse.js';
 import { testDb } from './helpers.js';
 
@@ -274,4 +274,27 @@ test('from the booking, an animal can be moved ahead to any later step', async (
   await assert.rejects(moveAhead(db, admin, { animalId: p2.id, to: 'prepared' }), /cannot be moved/);
   await moveAhead(db, admin, { animalId: p1.id, to: 'prepared' });
   assert.equal((await getBooking(db, b.id)).animals[0].status, 'prepared');
+});
+
+test('a tag forgotten until the animal was cooking can be added, and fixed, from the booking', async () => {
+  const house = (await listSlaughterhouses(db)).find((h) => h.active);
+  const b = await book(maria, [line(pig, { service: 'LABOR', start: 'ready', slaughterhouseId: house.id })]);
+  const [a] = b.animals;
+  assert.equal(a.status, 'prepared');
+  assert.equal(a.trip.tagNumber, null);
+  await setTag(db, admin, { animalId: a.id, tagNumber: ' orange  035 ' });
+  let after = (await getBooking(db, b.id)).animals[0];
+  assert.equal(after.trip.tagNumber, 'ORANGE 035');
+  assert.equal(after.status, 'prepared', 'its step stays the same');
+  await setTag(db, admin, { animalId: a.id, tagNumber: 'ORANGE 036' });
+  assert.equal((await getBooking(db, b.id)).animals[0].trip.tagNumber, 'ORANGE 036');
+  await assert.rejects(setTag(db, admin, { animalId: a.id, tagNumber: '  ' }), /Type the tag number/);
+  const waiting = await book(maria, [line(pig)]);
+  await assert.rejects(setTag(db, admin, { animalId: waiting.animals[0].id, tagNumber: 'X-1' }), /not been delivered/);
+  const there = await book(juan, [line(pig, { service: 'LABOR', tag: 'T-500', slaughterhouseId: house.id })]);
+  await assert.rejects(setTag(db, admin, { animalId: waiting.animals[0].id, tagNumber: 'X-1' }), /not been delivered/);
+  const other = await book(juan, [line(pig, { service: 'LABOR' })]);
+  await step(other.animals, 'delivered', { slaughterhouseId: house.id });
+  await assert.rejects(setTag(db, admin, { animalId: other.animals[0].id, tagNumber: 'T-500' }), /already on/);
+  assert.equal(there.animals[0].status, 'received');
 });

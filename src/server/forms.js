@@ -192,6 +192,7 @@ const schemas = {
     slaughterhouseId: optionalId,
     notes: optional('Note', 300),
   }),
+  setTag: z.object({ id, tag: text('Tag', 40) }),
   discount: z.object({ discount }),
   charge,
   item,
