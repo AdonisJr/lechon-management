@@ -19,6 +19,9 @@ export const statusLabels = {
 };
 
 /** ORDER or LABOR, with the kilos when booked by weight: "LABOR · 12.5 kg". */
+/** A booking line saved before its kilos or price were known: price 0 means not set yet. */
+export const priceNote = (item) => (item.unitPriceCentavos ? null : item.kilos ? 'No price yet' : 'No kilos and price yet');
+
 export const kindOf = (service, kilos) => `${service}${kilos ? ` · ${Number(kilos)} kg` : ''}`;
 
 /** Products that skip the slaughterhouse are kept in storage, such as bellies in the freezer. */
