@@ -240,6 +240,30 @@ export async function advance(db, actor, { animalIds, to, slaughterhouseId, deli
   }));
 }
 
+/**
+ * Add or fix the tag on an animal after the slaughterhouse step, such as a mark forgotten until it was already cooking.
+ * The status does not change. While the animal is still at the slaughterhouse, the tag must not be on another animal there.
+ */
+export async function setTag(db, actor, { animalId, tagNumber }) {
+  const tag = normalizeTag(tagNumber);
+  if (!tag) throw new UserError('Type the tag number, the mark on the animal.');
+  return uniqueOr('That tag was just given to another animal. Check the number.', () => db.transaction(async (tx) => {
+    const [r] = await tx.select({ animal: animals, bookingStatus: bookings.status }).from(animals)
+      .innerJoin(bookingItems, eq(bookingItems.id, animals.bookingItemId))
+      .innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
+      .where(eq(animals.id, animalId)).for('update', { of: animals });
+    if (!r) throw new UserError('That animal no longer exists.');
+    if (r.bookingStatus === 'cancelled' || r.animal.status === 'cancelled') throw new UserError(`${r.animal.code} is cancelled.`);
+    const trip = await tripOf(tx, animalId);
+    if (!trip) throw new UserError(`${r.animal.code} has not been delivered to a slaughterhouse yet. Mark it delivered on the Slaughterhouse page.`);
+    if (trip.tagNumber === tag) return { code: r.animal.code, tag };
+    if (!trip.tagClosedAt) await checkTag(tx, trip.slaughterhouseId, tag, animalId);
+    await tx.update(slaughterhouseRecords).set({ tagNumber: tag }).where(eq(slaughterhouseRecords.id, trip.id));
+    await audit(tx, { actor, action: 'set_tag', module: 'slaughterhouse', recordId: animalId, before: { tag: trip.tagNumber }, after: { tag } });
+    return { code: r.animal.code, tag };
+  }));
+}
+
 /** Take back the last slaughterhouse step on an animal, such as a wrong tap. The undo is recorded too. */
 export async function undoStep(db, actor, animalId) {
   await db.transaction(async (tx) => {

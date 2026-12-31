@@ -9,7 +9,7 @@ import { getDb } from '@/server/db/client';
 import { listPaymentMethods } from '@/server/services/settings';
 import { listSlaughterhouses } from '@/server/services/slaughterhouse';
 import { requirePage } from '@/server/session';
-import { cancelBookingAction, moveAheadAction, recordPaymentAction, removePhotoAction } from '../../../actions';
+import { cancelBookingAction, moveAheadAction, recordPaymentAction, removePhotoAction, setTagAction } from '../../../actions';
 import CookSteps from '../../../CookSteps';
 import Form from '../../../Form';
 import { loadBooking } from './load';
@@ -70,6 +70,17 @@ export default async function Booking({ params }) {
                       {a.trip.slaughterhouse}{a.trip.tagNumber ? <> · Tag <b className="ink">{a.trip.tagNumber}</b></> : ' · no tag yet'}
                       {a.trip.deliveredByName && <> · brought by {a.trip.deliveredByName}</>}
                     </p>
+                  )}
+                  {a.trip && a.status !== 'cancelled' && b.status !== 'cancelled' && (
+                    <details className="more noprint">
+                      <summary>{a.trip.tagNumber ? 'Fix tag' : 'Add tag'}</summary>
+                      <Form action={setTagAction} submit="Save tag" className="moveform">
+                        <input type="hidden" name="id" value={a.id} />
+                        <label htmlFor={`st${a.id}`}>Tag number</label>
+                        <input id={`st${a.id}`} name="tag" maxLength={40} required defaultValue={a.trip.tagNumber ?? ''} placeholder="The mark on it, such as ORANGE 035" />
+                        <p className="muted small" style={{ margin: 0 }}>Its step stays the same. The change is logged with who made it.</p>
+                      </Form>
+                    </details>
                   )}
                   {a.prep && (
                     <p className="muted small prepline">
