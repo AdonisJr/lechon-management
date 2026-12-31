@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eq } from 'drizzle-orm';
-import { responsibility, trail } from '../src/lib/animals.js';
+import { priceNote, responsibility, trail } from '../src/lib/animals.js';
 import { manilaDay } from '../src/lib/manila.js';
 import { animalStatusHistory, animals, packages } from '../src/server/db/schema.js';
 import { seed } from '../src/server/db/seed.js';
@@ -208,6 +208,28 @@ test('the booking form reads an existing customer without the new-customer field
   assert.equal(v.customerId, 7);
   assert.equal(v.customerName, null);
   assert.equal(v.customerPhone, null);
+});
+
+test('kilos and price can be left blank, and the booking notes they are not known yet', async () => {
+  const { read } = await import('../src/server/forms.js');
+  const fd = new FormData();
+  for (const [k, v] of Object.entries({ customerId: '7', pickupDay: '2026-12-24', pickupTime: '10:00', deposit: '', depositMethodId: '', notes: '',
+    items: JSON.stringify([{ productId: String(pig.id), service: 'LABOR', packageId: '', kilos: '', price: '', notes: '' }]) })) fd.set(k, v);
+  const v = read(fd, 'booking');
+  assert.equal(v.items[0].kilos, null);
+  assert.equal(v.items[0].priceCentavos, 0);
+  const b = await getBooking(db, (await book([{ ...v.items[0], quantity: 1 }])).id);
+  assert.equal(priceNote(b.items[0]), 'No kilos and price yet');
+  assert.equal(b.summary.payment, 'No price yet');
+  assert.equal((await listBookings(db, { q: b.number })).rows[0].unpriced, true);
+  await updateItem(db, admin, b.items[0].id, { kilos: 30, priceCentavos: 0 });
+  assert.equal(priceNote((await getBooking(db, b.id)).items[0]), 'No price yet');
+  await updateItem(db, admin, b.items[0].id, { kilos: 30, priceCentavos: 105000 });
+  assert.equal(priceNote((await getBooking(db, b.id)).items[0]), null);
+  assert.equal((await listBookings(db, { q: b.number })).rows[0].unpriced, false);
+  const edit = new FormData();
+  for (const [k, val] of Object.entries({ kilos: '', price: '', notes: '' })) edit.set(k, val);
+  assert.equal(read(edit, 'itemEdit').price, 0);
 });
 
 test('the Today numbers count a booking picked up today and what it still owes', async () => {

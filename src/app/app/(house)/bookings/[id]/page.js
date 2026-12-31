@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { atSlaughterhouse, jumpTargets, kindOf, responsibility, statusLabels, trail } from '@/lib/animals';
+import { atSlaughterhouse, jumpTargets, kindOf, priceNote, responsibility, statusLabels, trail } from '@/lib/animals';
 import { bookingStatusLabels } from '@/lib/bookings';
 import { formatDateTime, formatDay } from '@/lib/manila';
 import { formatPesos, pesosInput } from '@/lib/money';
@@ -170,6 +170,7 @@ export default async function Booking({ params }) {
                           <b>{i.productName}</b> {i.service}{i.kilos ? `, ${i.kilos} kg` : ''}
                           {i.listPriceCentavos != null && i.listPriceCentavos !== i.unitPriceCentavos && <><br /><span className="muted">Package price {formatPesos(i.listPriceCentavos)}, adjusted</span></>}
                           {i.notes && <><br /><span className="muted">{i.notes}</span></>}
+                          {priceNote(i) && <><br /><span className="pill y">{priceNote(i)}</span></>}
                         </td>
                         <td>{herd.map((a) => <span key={a.id} className={`tag${a.status === 'cancelled' ? ' off' : ''}`} title={a.status === 'cancelled' ? 'Removed' : undefined}>{a.code}</span>)}</td>
                         <td className="r">{formatPesos(i.unitPriceCentavos * count)}{count > 1 && <><br /><span className="muted small">{count} × {formatPesos(i.unitPriceCentavos)}</span></>}{!count && <><br /><span className="muted small">Removed</span></>}</td>

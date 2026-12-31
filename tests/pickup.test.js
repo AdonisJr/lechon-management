@@ -84,6 +84,17 @@ test('releasing while money is owed asks first, then notes what is owed (D5)', a
   assert.match((await getBooking(db, id)).animals[0].history.at(-1).remarks, /^Collected, with .*2,000.* still owed\. Pays on Monday$/);
 });
 
+test('releasing an animal with no price yet asks first', async () => {
+  const { id, herd } = await cookedBooking(1, 1, { price: 0 });
+  await assert.rejects(release(db, admin, { bookingId: id, animalIds: herd }), (e) => {
+    assert.match(e.message, /has no price yet/);
+    assert.equal(e.confirm, 'Release anyway');
+    return true;
+  });
+  await release(db, admin, { bookingId: id, animalIds: herd }, { force: true });
+  assert.equal(await statusOf(id), 'completed');
+});
+
 test('staff record that the customer was told', async () => {
   const { id } = await cookedBooking(1);
   await addNotice(db, admin, { bookingId: id, method: 'call', notes: 'No answer' });

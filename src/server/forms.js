@@ -21,6 +21,14 @@ const pesos = (label) => z.union([z.string(), z.number()]).transform((v, c) => {
   if (n === null) c.addIssue({ code: 'custom', message: `Enter ${label} in pesos, for example 9000.` });
   return n;
 });
+// A price that may be left blank when it is not known yet, such as LABOR before the pig is weighed: saved as 0.
+const laterPesos = (label) => z.union([z.string(), z.number(), z.null(), z.undefined()]).transform((v, c) => {
+  const t = String(v ?? '').trim();
+  if (!t) return 0;
+  const n = parsePesos(t);
+  if (n === null) c.addIssue({ code: 'custom', message: `Enter ${label} in pesos, for example 9000, or leave it blank.` });
+  return n;
+});
 const kilos = z.union([z.string(), z.number(), z.null()]).transform((v, c) => {
   const t = String(v ?? '').trim();
   if (!t) return null;
@@ -37,7 +45,7 @@ const item = z.object({
   service: z.enum(['ORDER', 'LABOR'], { message: 'Pick ORDER or LABOR for each item.' }),
   packageId: z.union([id, z.literal(''), z.null()]).transform((v) => v || null),
   kilos,
-  price: pesos('each price'),
+  price: laterPesos('each price'),
   notes: optional('Item notes', 300),
   // A walk-in that came already slaughtered: where it starts, and its tag. Only New booking sends these.
   start: z.preprocess((v) => v || 'normal', z.enum(['normal', 'slaughtered', 'ready'], { message: 'Pick where each item starts.' })),
@@ -187,7 +195,7 @@ const schemas = {
   discount: z.object({ discount }),
   charge,
   item,
-  itemEdit: z.object({ kilos, price: pesos('the price'), notes: optional('Item notes', 300) }),
+  itemEdit: z.object({ kilos, price: laterPesos('the price'), notes: optional('Item notes', 300) }),
   payment: z.object({
     amount: pesos('the amount').refine((n) => n === null || n > 0, 'The amount must be more than zero.'),
     methodId: id,
